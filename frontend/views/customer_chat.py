@@ -1,0 +1,456 @@
+"""Customer Chat Interface Module for Streamlit
+
+Allows customers to converse with the RAG AI Agent, view cited knowledge sources,
+review chat history, and seamlessly transition into 1-1 Live Chat with CSKH Staff.
+Includes Shopee-style 5-minute inactivity countdown and instant handback to Bot AI.
+"""
+
+from datetime import datetime, timezone
+import streamlit as st
+from services.api_client import APIClient
+
+
+def calculate_inactivity_countdown(messages):
+    """Tính toán thời gian còn lại trước khi tự động đóng phiên (5 phút = 300 giây)."""
+    if not messages:
+        return 300, "05:00"
+
+    last_msg = messages[-1]
+    created_at_str = last_msg.get("created_at")
+    if not created_at_str:
+        return 300, "05:00"
+
+    try:
+        if created_at_str.endswith("Z"):
+            created_at_str = created_at_str[:-1] + "+00:00"
+        last_dt = datetime.fromisoformat(created_at_str)
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=timezone.utc)
+        now_dt = datetime.now(timezone.utc)
+        elapsed = (now_dt - last_dt).total_seconds()
+        remaining = max(0, int(300 - elapsed))
+        mins = remaining // 60
+        secs = remaining % 60
+        return remaining, f"{mins:02d}:{secs:02d}"
+    except Exception:
+        return 300, "05:00"
+
+
+@st.fragment(run_every=2)
+def render_live_messages(api: APIClient, active_conv_id: str):
+    """Hiển thị lịch sử tin nhắn thời gian thực (tự động cập nhật mỗi 2 giây)."""
+    if not active_conv_id:
+        st.info("💡 Hãy gửi câu hỏi đầu tiên để bắt đầu cuộc trò chuyện.")
+        return
+
+    try:
+        messages = api.get_messages(active_conv_id)
+    except Exception as exc:
+        st.error(f"Lỗi tải tin nhắn: {exc}")
+        messages = []
+
+    if not messages:
+        st.info("💬 Cuộc hội thoại chưa có tin nhắn nào. Hãy gửi câu hỏi cho AI ở khung bên dưới!")
+        return
+
+    for msg in messages:
+        sender = msg.get("sender_type")
+        text = msg.get("message", "")
+        is_fallback = msg.get("is_fallback", False)
+
+        if sender == "CUSTOMER":
+            with st.chat_message("user"):
+                st.markdown(text)
+        elif sender == "AI":
+            with st.chat_message("assistant", avatar="🤖"):
+                st.markdown(text)
+                if is_fallback:
+                    st.warning(
+                        "⚠️ Hệ thống chưa tìm thấy thông tin phù hợp trong tài liệu. "
+                        "Yêu cầu của bạn đã được chuyển đến nhân viên chăm sóc khách hàng (CSKH)."
+                    )
+        elif sender == "STAFF":
+            with st.chat_message("assistant", avatar="👨‍💼"):
+                st.markdown(
+                    f"""
+                    <div>
+                        <span style="font-size: 11px; font-weight: 700; color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 12px; text-transform: uppercase; display: inline-block; margin-bottom: 4px;">
+                            👨‍💼 Nhân viên CSKH Trực Tiếp
+                        </span>
+                        <div style="color: #14532d; font-size: 14.5px; line-height: 1.5;">{text}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+
+def format_conv_time(iso_str: str) -> str:
+    """Format ISO timestamp thành chuỗi hiển thị gọn gàng (VD: 14:30 hoặc 14/11)."""
+    if not iso_str:
+        return ""
+    try:
+        if iso_str.endswith("Z"):
+            iso_str = iso_str[:-1] + "+00:00"
+        dt = datetime.fromisoformat(iso_str)
+        now = datetime.now(timezone.utc)
+        if dt.date() == now.date():
+            return dt.strftime("%H:%M")
+        return dt.strftime("%d/%m")
+    except Exception:
+        return ""
+
+
+def render_customer_chat(api: APIClient, current_user: dict):
+    """Giao diện trò chuyện thông minh giữa Khách hàng và AI Agent / Nhân viên CSKH."""
+    # 1. SIDEBAR - QUẢN LÝ DANH SÁCH CUỘC HỘI THOẠI (MODERN SAAS SIDEBAR)
+    with st.sidebar:
+        # B. NÚT BẮT ĐẦU CUỘC TRÒ CHUYỆN MỚI
+        st.markdown('<div class="new-conv-wrapper"></div>', unsafe_allow_html=True)
+        if st.button("➕ Bắt đầu cuộc trò chuyện mới", key="btn_new_conversation", use_container_width=True, type="primary"):
+            try:
+                new_conv = api.create_conversation("Cuộc trò chuyện mới")
+                st.session_state["active_conv_id"] = new_conv["id"]
+                st.rerun()
+            except Exception as e:
+                st.error(f"Lỗi tạo hội thoại: {e}")
+
+        # Tải danh sách hội thoại từ Backend API
+        try:
+            conversations = api.list_conversations()
+        except Exception as e:
+            st.error(f"Không thể tải danh sách hội thoại: {e}")
+            conversations = []
+
+        # C. HEADER PHÂN VÙNG LỊCH SỬ TRÒ CHUYỆN
+        total_conv_count = len(conversations)
+        st.markdown(
+            f"""
+            <div class="conv-history-header">
+                <div class="conv-history-title">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #2563EB;">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>LỊCH SỬ TRÒ CHUYỆN</span>
+                </div>
+                <span class="conv-count-badge">{total_conv_count}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # Ô TÌM KIẾM CUỘC HỘI THOẠI (LỌC DANH SÁCH THỰC TẾ)
+        search_kw = st.text_input(
+            "Tìm kiếm cuộc hội thoại",
+            placeholder="🔍 Tìm kiếm cuộc hội thoại...",
+            label_visibility="collapsed",
+            key="search_conv_kw",
+        )
+
+        # Lọc danh sách hội thoại theo từ khóa tìm kiếm
+        filtered_convs = conversations
+        if search_kw and search_kw.strip():
+            kw = search_kw.strip().lower()
+            filtered_convs = [c for c in conversations if kw in (c.get("title") or "").lower()]
+
+        # Xác định conversation đang kích hoạt
+        active_conv_id = st.session_state.get("active_conv_id")
+        if not active_conv_id and conversations:
+            active_conv_id = conversations[0]["id"]
+            st.session_state["active_conv_id"] = active_conv_id
+
+        # HIỂN THỊ DANH SÁCH ITEM HỘI THOẠI GỌN GÀNG
+        if not conversations:
+            st.markdown(
+                """
+                <div style="text-align: center; padding: 24px 8px; color: #94A3B8; font-size: 13px;">
+                    💬 Chưa có cuộc hội thoại nào.<br>Nhấn nút phía trên để bắt đầu!
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        elif not filtered_convs:
+            st.markdown(
+                """
+                <div style="text-align: center; padding: 20px 8px; color: #94A3B8; font-size: 13px;">
+                    🔍 Không tìm thấy cuộc hội thoại phù hợp.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            for conv in filtered_convs:
+                conv_id = conv["id"]
+                raw_title = conv.get("title") or "Cuộc hội thoại"
+                status = conv.get("status", "ACTIVE")
+                updated_at_str = conv.get("updated_at") or conv.get("created_at") or ""
+                time_badge = format_conv_time(updated_at_str)
+
+                # Icon phân biệt trạng thái hỗ trợ
+                status_icon = "⏳" if status == "WAITING" else ("👨‍💼" if status == "IN_PROGRESS" else "💬")
+
+                is_active = (str(active_conv_id) == str(conv_id))
+                marker_class = "conv-active-marker" if is_active else "conv-inactive-marker"
+
+                # Label hiển thị thuần túy dạng Text tên hội thoại, không kèm ngày tháng làm dài chữ
+                btn_label = f"{status_icon}  {raw_title}"
+
+                # Cắm marker div vô hình để CSS định dạng đúng item active/inactive
+                st.markdown(f'<div class="{marker_class}"></div>', unsafe_allow_html=True)
+                if st.button(
+                    btn_label,
+                    key=f"conv_{conv_id}",
+                    help=f"{raw_title} ({time_badge})" if time_badge else raw_title,
+                    use_container_width=True,
+                    disabled=is_active,
+                ):
+                    st.session_state["active_conv_id"] = conv_id
+                    st.rerun()
+
+    # 2. KIỂM TRA TRẠNG THÁI SUPPORT TICKET CỦA HỘI THOẠI NÀY
+    active_ticket = None
+    if active_conv_id:
+        try:
+            tickets = api.list_tickets()
+            active_ticket = next(
+                (t for t in tickets if str(t.get("conversation_id")) == str(active_conv_id) and t.get("status") in ["WAITING", "IN_PROGRESS"]),
+                None
+            )
+        except Exception:
+            active_ticket = None
+
+    # Lấy danh sách tin nhắn hiện thời để kiểm tra đếm ngược 5 phút
+    messages = []
+    if active_conv_id:
+        try:
+            messages = api.get_messages(active_conv_id)
+        except Exception:
+            messages = []
+
+    # 3. HEADER ĐIỀU KHIỂN & BANNER (CĂN GIỮA)
+    st.markdown(
+        """
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px 24px; margin-bottom: 14px; box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.04); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;">
+                <span>🤖</span> Trợ Lý AI Chăm Sóc Khách Hàng TechMart
+            </h2>
+            <p style="margin: 6px 0 0 0; font-size: 13.5px; color: #64748b; text-align: center;">Hỏi đáp tự động thông minh hoặc trò chuyện trực tiếp 1-1 với nhân viên CSKH khi cần.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # NẾU ĐANG CÓ NHÂN VIÊN TRỰC TIẾP TRONG CUỘC HỘI THOẠI (SHOPEE STYLE)
+    if active_ticket and active_ticket.get("status") == "IN_PROGRESS":
+        remaining_secs, countdown_str = calculate_inactivity_countdown(messages)
+
+        # Kiểm tra tự động đóng phiên sau 5 phút không tương tác
+        if remaining_secs <= 0:
+            try:
+                api.update_ticket_status(active_ticket["id"], "RESOLVED")
+                st.toast("⏱️ Đã hết 5 phút không có phản hồi, cuộc trò chuyện trực tiếp tự động kết thúc và trả về cho Trợ lý AI.")
+                st.rerun()
+            except Exception:
+                pass
+
+        banner_col, action_col = st.columns([3.2, 1.3])
+        with banner_col:
+            st.markdown(
+                f"""
+                <div style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1px solid #10b981; border-radius: 12px; padding: 12px 18px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.1);">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="pulse-circle"></span>
+                        <span style="font-weight: 700; color: #065f46; font-size: 14px;">Đang trò chuyện trực tiếp với Nhân viên CSKH</span>
+                    </div>
+                    <div style="font-size: 12px; color: #047857; margin-top: 4px;">
+                        ⏳ Tự động kết thúc nếu không có phản hồi sau: <b style="color: #b91c1c; font-size: 13px;">{countdown_str}</b>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with action_col:
+            if st.button("🛑 Kết thúc gặp nhân viên", type="secondary", use_container_width=True, help="Đóng hỗ trợ trực tiếp và trả về trò chuyện với Bot AI"):
+                try:
+                    api.update_ticket_status(active_ticket["id"], "RESOLVED")
+                    st.success("✅ Đã kết thúc phiên hỗ trợ. Trợ lý AI tiếp tục sẵn sàng phục vụ bạn!")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"❌ {exc}")
+
+    elif active_ticket and active_ticket.get("status") == "WAITING":
+        st.markdown(
+            """
+            <div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 12px; padding: 12px 18px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1);">
+                <div style="font-weight: 700; color: #92400e; font-size: 14px;">⏳ Đang chờ nhân viên CSKH tiếp nhận...</div>
+                <div style="font-size: 12.5px; color: #b45309; margin-top: 3px;">Yêu cầu của bạn đã được chuyển đến hàng chờ ưu tiên. Nhân viên sẽ tham gia đoạn chat ngay bây giờ!</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        # Chế độ bình thường (Chat với Bot AI)
+        col_info, col_btn_reload, col_btn_cskh = st.columns([3, 1, 1.4])
+        with col_info:
+            st.markdown(
+                """
+                <div style="display: flex; align-items: center; gap: 8px; padding-top: 6px;">
+                    <span class="pulse-circle"></span>
+                    <span style="font-size: 13px; font-weight: 600; color: #334155;">Trợ lý AI đang sẵn sàng hỗ trợ bạn 24/7</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.caption("🟢 Đang trò chuyện với Trợ lý AI")
+        with col_btn_reload:
+            if st.button("🔄 Làm mới", use_container_width=True, help="Tải lại tin nhắn mới nhất"):
+                st.rerun()
+        with col_btn_cskh:
+            if st.button("🆘 Gặp nhân viên CSKH", type="primary", use_container_width=True, help="Chuyển tiếp yêu cầu trực tiếp cho nhân viên hỗ trợ"):
+                try:
+                    target_conv_id = active_conv_id
+                    if not target_conv_id:
+                        new_c = api.create_conversation("Yêu cầu hỗ trợ CSKH trực tiếp")
+                        target_conv_id = new_c["id"]
+                        st.session_state["active_conv_id"] = target_conv_id
+
+                    api.create_manual_ticket(
+                        conversation_id=target_conv_id,
+                        subject="Khách hàng yêu cầu hỗ trợ trực tiếp",
+                        description="Khách hàng bấm nút yêu cầu nhân viên CSKH từ giao diện chat.",
+                    )
+                    st.success("✅ Đã gửi yêu cầu tới Nhân viên CSKH. Nhân viên sẽ tham gia đoạn chat của bạn!")
+                    st.rerun()
+                except Exception as exc:
+                    st.warning(f"⚠️ {exc}")
+
+    # WebSocket Realtime Component ngầm (chỉ phát chuông âm thanh)
+    if active_conv_id:
+        ws_token = api.token or st.session_state.get("auth_token") or ""
+        st.components.v1.html(
+            f"""
+            <script>
+                try {{
+                    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    let host = 'localhost';
+                    try {{
+                        host = window.parent.location.hostname || window.location.hostname || 'localhost';
+                    }} catch(e) {{
+                        host = window.location.hostname || 'localhost';
+                    }}
+                    const wsUrl = proto + '//' + host + ':8000/api/v1/ws/chat/{active_conv_id}?token=' + encodeURIComponent("{ws_token}");
+                    const ws = new WebSocket(wsUrl);
+
+                    ws.onmessage = function(event) {{
+                        try {{
+                            const data = JSON.parse(event.data);
+                            if (data.event === "staff_reply" || data.event === "staff_joined") {{
+                                try {{
+                                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                                    const osc = ctx.createOscillator();
+                                    const gain = ctx.createGain();
+                                    osc.connect(gain);
+                                    gain.connect(ctx.destination);
+                                    osc.frequency.value = 587.33;
+                                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                                    osc.start();
+                                    osc.stop(ctx.currentTime + 0.3);
+                                }} catch(e) {{}}
+                            }}
+                        }} catch(e) {{}}
+                    }};
+                }} catch (e) {{}}
+            </script>
+            """,
+            height=0,
+            width=0,
+        )
+
+    st.divider()
+
+    # 4. GỢI Ý CÂU HỎI NHANH (FAQ CHIPS) - Chỉ hiện khi đang chat với Bot AI
+    if not active_ticket or active_ticket.get("status") not in ["WAITING", "IN_PROGRESS"]:
+        with st.expander("💡 Gợi Ý Câu Hỏi Thường Gặp & Phím Tắt Nhanh (Nhấn để gửi ngay)", expanded=False):
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                if st.button("📦 Chính sách đổi trả?", key="quick_faq_1", use_container_width=True):
+                    st.session_state["injected_prompt"] = "Chính sách đổi trả hàng tại TechMart quy định như thế nào?"
+                    st.rerun()
+            with c2:
+                if st.button("🚚 Thời gian & phí ship?", key="quick_faq_2", use_container_width=True):
+                    st.session_state["injected_prompt"] = "Thời gian và chi phí vận chuyển hàng của TechMart ra sao?"
+                    st.rerun()
+            with c3:
+                if st.button("🛡️ Quy định bảo hành?", key="quick_faq_3", use_container_width=True):
+                    st.session_state["injected_prompt"] = "Quy định bảo hành thiết bị điện tử của TechMart gồm những gì?"
+                    st.rerun()
+            with c4:
+                if st.button("👨‍💼 Gặp nhân viên", key="quick_faq_4", use_container_width=True):
+                    st.session_state["injected_prompt"] = "Gặp nhân viên"
+                    st.rerun()
+
+    # 5. HIỂN THỊ LỊCH SỬ TIN NHẮN TỰ ĐỘNG CẬP NHẬT
+    render_live_messages(api=api, active_conv_id=active_conv_id)
+
+    # 6. NHẬP CÂU HỎI MỚI (st.chat_input)
+    prompt = st.chat_input(
+        "Nhập tin nhắn hoặc câu hỏi của bạn tại đây (nhấn Enter để gửi)...",
+        key="customer_chat_input",
+    )
+
+    if not prompt and st.session_state.get("injected_prompt"):
+        prompt = st.session_state.pop("injected_prompt")
+
+    if prompt and prompt.strip():
+        user_text = prompt.strip()
+        with st.chat_message("user"):
+            st.markdown(user_text)
+
+        # Kiểm tra xem cuộc hội thoại hiện tại có đang được Nhân viên CSKH phụ trách không
+        is_live_staff = bool(active_ticket and active_ticket.get("status") == "IN_PROGRESS")
+
+        if is_live_staff:
+            try:
+                api.send_chat(message=user_text, conversation_id=active_conv_id)
+                st.rerun()
+            except Exception as exc:
+                st.error(f"❌ Không thể gửi tin nhắn: {exc}")
+        else:
+            # Ngược lại -> Gửi cho Bot AI xử lý
+            with st.chat_message("assistant", avatar="🤖"):
+                with st.spinner("AI đang tra cứu tài liệu và trả lời..."):
+                    try:
+                        resp = api.send_chat(
+                            message=user_text,
+                            conversation_id=active_conv_id,
+                        )
+
+                        if not active_conv_id and resp.get("conversation_id"):
+                            st.session_state["active_conv_id"] = resp["conversation_id"]
+
+                        answer = resp.get("answer", "")
+                        if answer:
+                            st.markdown(answer)
+
+                        if resp.get("is_fallback"):
+                            st.warning(
+                                "⚠️ Hệ thống chưa tìm thấy thông tin phù hợp trong tài liệu. "
+                                "Yêu cầu của bạn đã được chuyển đến nhân viên chăm sóc khách hàng (CSKH)."
+                            )
+
+                        sources = resp.get("sources", [])
+                        if sources:
+                            with st.expander("📚 Nguồn tài liệu tham khảo"):
+                                for idx, s in enumerate(sources, 1):
+                                    score_pct = s.get('similarity_score', 0) * 100
+                                    st.markdown(
+                                        f"**{idx}. 📄 `{s.get('filename')}`** "
+                                        f"— Đoạn #{s.get('chunk_index')} | Độ tương đồng: **{score_pct:.1f}%**"
+                                    )
+                                    st.caption(f"_{s.get('content_excerpt')}_")
+
+                        st.rerun()
+
+                    except Exception as exc:
+                        st.error(f"❌ Không thể xử lý câu hỏi: {exc}")
+                        st.info("💡 Bạn có thể nhấn nút **'🆘 Gặp nhân viên CSKH'** ở phía trên để được hỗ trợ trực tiếp.")

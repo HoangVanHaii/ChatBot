@@ -1,0 +1,16 @@
+HỎI ĐÁP FAQ VỀ TÀI KHOẢN VÀ CHƯƠNG TRÌNH KHÁCH HÀNG THÂN THIẾT
+
+Câu hỏi 1: Làm thế nào để đăng ký tài khoản tại TechMart?
+Trả lời: Việc đăng ký tài khoản là hoàn toàn miễn phí. Quý khách chỉ cần truy cập website hoặc ứng dụng, chọn mục 'Đăng Ký', sau đó nhập họ tên, email và số điện thoại. Một mã xác thực OTP sẽ được gửi về điện thoại để hoàn tất đăng ký trong 1 phút.
+
+Câu hỏi 2: Tôi bị quên mật khẩu thì phải lấy lại bằng cách nào?
+Trả lời: Tại màn hình Đăng Nhập, quý khách nhấn vào dòng chữ 'Quên mật khẩu'. Nhập địa chỉ email hoặc số điện thoại đã đăng ký, hệ thống sẽ tự động gửi đường link đặt lại mật khẩu mới hoặc mã OTP xác thực có hiệu lực trong 5 phút.
+
+Câu hỏi 3: Chương trình thành viên TechMember có những quyền lợi gì?
+Trả lời: Khách hàng mua sắm tích lũy điểm thưởng theo các hạng thành viên sau:
+- Hạng Bạc (Silver): Tổng chi tiêu tích lũy dưới 10 triệu VNĐ. Được tích lũy 1% giá trị đơn hàng cho lần mua kế tiếp.
+- Hạng Vàng (Gold): Tổng chi tiêu tích lũy từ 10 triệu đến 50 triệu VNĐ. Được giảm trực tiếp 2% trên mọi đơn hàng, miễn phí vận chuyển trọn đời cho mọi đơn hàng từ 200.000 VNĐ.
+- Hạng Kim Cương (Diamond): Tổng chi tiêu tích lũy trên 50 triệu VNĐ. Được giảm trực tiếp 5% trên mọi đơn hàng, tặng voucher sinh nhật trị giá 500.000 VNĐ, ưu tiên nhận hàng trước khi mở bán các sản phẩm hot, và có kênh hotline chuyên viên CSKH hỗ trợ riêng biệt 24/7.
+
+Câu hỏi 4: Thông tin cá nhân của tôi có được bảo mật an toàn không?
+Trả lời: TechMart cam kết bảo vệ dữ liệu cá nhân của khách hàng theo chuẩn an toàn quốc tế và tuân thủ nghiêm ngặt Nghị định 13/2023/NĐ-CP về Bảo vệ dữ liệu cá nhân. Chúng tôi cam kết tuyệt đối không bán, chia sẻ hoặc tiết lộ thông tin của quý khách cho bên thứ ba vì mục đích thương mại hoặc quảng cáo trái phép.

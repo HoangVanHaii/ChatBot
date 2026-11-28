@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+venv/
+ENV/
+.venv/
+
+# Environment Variables
+.env
+.env.local
+*.env
+
+# IDE & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database & Storage Local
+storage/faiss/*
+!storage/faiss/.gitkeep
+data/
+minio_data/
+pgdata/
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs
+logs/
+*.log
+

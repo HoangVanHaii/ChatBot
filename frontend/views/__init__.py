@@ -1,0 +1,2 @@
+"""Frontend Pages Package"""
+
