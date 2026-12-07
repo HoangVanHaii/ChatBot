@@ -6,6 +6,7 @@ Includes Shopee-style 5-minute inactivity countdown and instant handback to Bot 
 """
 
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 import streamlit as st
 from services.api_client import APIClient
 
@@ -36,24 +37,62 @@ def calculate_inactivity_countdown(messages):
         return 300, "05:00"
 
 
-@st.fragment(run_every=2)
-def render_live_messages(api: APIClient, active_conv_id: str):
-    """Hiển thị lịch sử tin nhắn thời gian thực (tự động cập nhật mỗi 2 giây)."""
+def _load_more_messages(limit_key: str, step: int = 20) -> None:
+    """Callback tăng số lượng tin nhắn hiển thị thêm 20 tin cũ."""
+    st.session_state[limit_key] = st.session_state.get(limit_key, 20) + step
+
+
+def _select_conversation(conv_id: str) -> None:
+    """Callback chọn hội thoại trong sidebar."""
+    st.session_state["active_conv_id"] = conv_id
+
+
+def _set_injected_prompt(prompt_text: str) -> None:
+    """Callback gán câu hỏi gợi ý nhanh."""
+    st.session_state["injected_prompt"] = prompt_text
+
+
+def _render_messages_body(
+    api: APIClient,
+    active_conv_id: str,
+    messages: Optional[List[Dict[str, Any]]] = None,
+    hide_empty_hint: bool = False,
+):
+    """Hiển thị tối đa 20 tin nhắn gần nhất kèm nút Xem thêm (không xóa dữ liệu)."""
     if not active_conv_id:
-        st.info("💡 Hãy gửi câu hỏi đầu tiên để bắt đầu cuộc trò chuyện.")
+        if not hide_empty_hint:
+            st.info("💡 Hãy gửi câu hỏi đầu tiên để bắt đầu cuộc trò chuyện.")
         return
 
-    try:
-        messages = api.get_messages(active_conv_id)
-    except Exception as exc:
-        st.error(f"Lỗi tải tin nhắn: {exc}")
-        messages = []
+    if messages is None:
+        try:
+            messages = api.get_messages(active_conv_id)
+        except Exception as exc:
+            st.error(f"Lỗi tải tin nhắn: {exc}")
+            messages = []
 
     if not messages:
-        st.info("💬 Cuộc hội thoại chưa có tin nhắn nào. Hãy gửi câu hỏi cho AI ở khung bên dưới!")
+        if not hide_empty_hint:
+            st.info("💬 Cuộc hội thoại chưa có tin nhắn nào. Hãy gửi câu hỏi cho AI ở khung bên dưới!")
         return
 
-    for msg in messages:
+    limit_key = f"msg_limit_{active_conv_id}"
+    msg_limit = st.session_state.get(limit_key, 20)
+    total_msgs = len(messages)
+    if total_msgs > msg_limit:
+        remaining = total_msgs - msg_limit
+        st.button(
+            f"⬆️ Xem thêm tin nhắn cũ ({remaining} tin)",
+            key=f"btn_load_more_{active_conv_id}",
+            on_click=_load_more_messages,
+            args=(limit_key, 20),
+            use_container_width=True,
+        )
+        visible_messages = messages[-msg_limit:]
+    else:
+        visible_messages = messages
+
+    for msg in visible_messages:
         sender = msg.get("sender_type")
         text = msg.get("message", "")
         is_fallback = msg.get("is_fallback", False)
@@ -82,6 +121,12 @@ def render_live_messages(api: APIClient, active_conv_id: str):
                     """,
                     unsafe_allow_html=True,
                 )
+
+
+@st.fragment(run_every=5)
+def render_live_messages(api: APIClient, active_conv_id: str):
+    """Tự động cập nhật tin nhắn mỗi 5 giây khi đang chờ/trò chuyện trực tiếp với nhân viên CSKH."""
+    _render_messages_body(api, active_conv_id)
 
 
 def format_conv_time(iso_str: str) -> str:
@@ -196,15 +241,15 @@ def render_customer_chat(api: APIClient, current_user: dict):
 
                 # Cắm marker div vô hình để CSS định dạng đúng item active/inactive
                 st.markdown(f'<div class="{marker_class}"></div>', unsafe_allow_html=True)
-                if st.button(
+                st.button(
                     btn_label,
                     key=f"conv_{conv_id}",
                     help=f"{raw_title} ({time_badge})" if time_badge else raw_title,
                     use_container_width=True,
                     disabled=is_active,
-                ):
-                    st.session_state["active_conv_id"] = conv_id
-                    st.rerun()
+                    on_click=_select_conversation,
+                    args=(conv_id,),
+                )
 
     # 2. KIỂM TRA TRẠNG THÁI SUPPORT TICKET CỦA HỘI THOẠI NÀY
     active_ticket = None
@@ -218,9 +263,11 @@ def render_customer_chat(api: APIClient, current_user: dict):
         except Exception:
             active_ticket = None
 
-    # Lấy danh sách tin nhắn hiện thời để kiểm tra đếm ngược 5 phút
+    # Lấy danh sách tin nhắn 1 lần (tránh gọi lặp khi đang ở chế độ WAITING)
+    ticket_status = active_ticket.get("status") if active_ticket else None
+    is_handoff_active = ticket_status in ["WAITING", "IN_PROGRESS"]
     messages = []
-    if active_conv_id:
+    if active_conv_id and ticket_status != "WAITING":
         try:
             messages = api.get_messages(active_conv_id)
         except Exception:
@@ -302,8 +349,7 @@ def render_customer_chat(api: APIClient, current_user: dict):
             )
             st.caption("🟢 Đang trò chuyện với Trợ lý AI")
         with col_btn_reload:
-            if st.button("🔄 Làm mới", use_container_width=True, help="Tải lại tin nhắn mới nhất"):
-                st.rerun()
+            st.button("🔄 Làm mới", use_container_width=True, help="Tải lại tin nhắn mới nhất")
         with col_btn_cskh:
             if st.button("🆘 Gặp nhân viên CSKH", type="primary", use_container_width=True, help="Chuyển tiếp yêu cầu trực tiếp cho nhân viên hỗ trợ"):
                 try:
@@ -329,37 +375,88 @@ def render_customer_chat(api: APIClient, current_user: dict):
         st.components.v1.html(
             f"""
             <script>
-                try {{
-                    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-                    let host = 'localhost';
+                (function() {{
                     try {{
-                        host = window.parent.location.hostname || window.location.hostname || 'localhost';
-                    }} catch(e) {{
-                        host = window.location.hostname || 'localhost';
-                    }}
-                    const wsUrl = proto + '//' + host + ':8000/api/v1/ws/chat/{active_conv_id}?token=' + encodeURIComponent("{ws_token}");
-                    const ws = new WebSocket(wsUrl);
-
-                    ws.onmessage = function(event) {{
+                        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                        let host = 'localhost';
                         try {{
-                            const data = JSON.parse(event.data);
-                            if (data.event === "staff_reply" || data.event === "staff_joined") {{
+                            host = window.parent.location.hostname || window.location.hostname || 'localhost';
+                        }} catch(e) {{
+                            host = window.location.hostname || 'localhost';
+                        }}
+                        const wsUrl = proto + '//' + host + ':8000/api/v1/ws/chat/{active_conv_id}?token=' + encodeURIComponent("{ws_token}");
+                        const pWin = window.parent || window;
+                        if (pWin.__chatWs && pWin.__chatWsUrl === wsUrl && pWin.__chatWs.readyState <= 1) {{
+                            return;
+                        }}
+                        if (pWin.__chatWsReconnectTimer) {{
+                            clearTimeout(pWin.__chatWsReconnectTimer);
+                            pWin.__chatWsReconnectTimer = null;
+                        }}
+                        if (pWin.__chatWs) {{
+                            try {{ pWin.__chatWs.close(); }} catch(e) {{}}
+                        }}
+                        pWin.__chatWsUrl = wsUrl;
+
+                        function connectChatWs() {{
+                            if (pWin.__chatWsUrl !== wsUrl) return;
+                            if (pWin.__chatWs && pWin.__chatWs.readyState <= 1) return;
+                            const ws = new WebSocket(wsUrl);
+                            pWin.__chatWs = ws;
+
+                            ws.onmessage = function(event) {{
                                 try {{
-                                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                                    const osc = ctx.createOscillator();
-                                    const gain = ctx.createGain();
-                                    osc.connect(gain);
-                                    gain.connect(ctx.destination);
-                                    osc.frequency.value = 587.33;
-                                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-                                    osc.start();
-                                    osc.stop(ctx.currentTime + 0.3);
+                                    const data = JSON.parse(event.data);
+                                    if (data.event === "staff_reply" || data.event === "staff_joined") {{
+                                        try {{
+                                            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                                            const osc = ctx.createOscillator();
+                                            const gain = ctx.createGain();
+                                            osc.connect(gain);
+                                            gain.connect(ctx.destination);
+                                            osc.frequency.value = 587.33;
+                                            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                                            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                                            osc.start();
+                                            osc.stop(ctx.currentTime + 0.3);
+                                        }} catch(e) {{}}
+                                    }}
                                 }} catch(e) {{}}
-                            }}
-                        }} catch(e) {{}}
-                    }};
-                }} catch (e) {{}}
+                            }};
+
+                            ws.onclose = function() {{
+                                if (pWin.__chatWsUrl !== wsUrl) return;
+                                if (pWin.__chatWsReconnectTimer) clearTimeout(pWin.__chatWsReconnectTimer);
+                                pWin.__chatWsReconnectTimer = setTimeout(connectChatWs, 2500);
+                            }};
+                        }}
+
+                        connectChatWs();
+                    }} catch (e) {{}}
+                }})();
+            </script>
+            """,
+            height=0,
+            width=0,
+        )
+    else:
+        st.components.v1.html(
+            """
+            <script>
+                (function() {
+                    try {
+                        const pWin = window.parent || window;
+                        pWin.__chatWsUrl = null;
+                        if (pWin.__chatWsReconnectTimer) {
+                            clearTimeout(pWin.__chatWsReconnectTimer);
+                            pWin.__chatWsReconnectTimer = null;
+                        }
+                        if (pWin.__chatWs) {
+                            try { pWin.__chatWs.close(); } catch (e) {}
+                            pWin.__chatWs = null;
+                        }
+                    } catch (e) {}
+                })();
             </script>
             """,
             height=0,
@@ -373,24 +470,50 @@ def render_customer_chat(api: APIClient, current_user: dict):
         with st.expander("💡 Gợi Ý Câu Hỏi Thường Gặp & Phím Tắt Nhanh (Nhấn để gửi ngay)", expanded=False):
             c1, c2, c3, c4 = st.columns(4)
             with c1:
-                if st.button("📦 Chính sách đổi trả?", key="quick_faq_1", use_container_width=True):
-                    st.session_state["injected_prompt"] = "Chính sách đổi trả hàng tại TechMart quy định như thế nào?"
-                    st.rerun()
+                st.button(
+                    "📦 Chính sách đổi trả?",
+                    key="quick_faq_1",
+                    use_container_width=True,
+                    on_click=_set_injected_prompt,
+                    args=("Chính sách đổi trả hàng tại TechMart quy định như thế nào?",),
+                )
             with c2:
-                if st.button("🚚 Thời gian & phí ship?", key="quick_faq_2", use_container_width=True):
-                    st.session_state["injected_prompt"] = "Thời gian và chi phí vận chuyển hàng của TechMart ra sao?"
-                    st.rerun()
+                st.button(
+                    "🚚 Thời gian & phí ship?",
+                    key="quick_faq_2",
+                    use_container_width=True,
+                    on_click=_set_injected_prompt,
+                    args=("Thời gian và chi phí vận chuyển hàng của TechMart ra sao?",),
+                )
             with c3:
-                if st.button("🛡️ Quy định bảo hành?", key="quick_faq_3", use_container_width=True):
-                    st.session_state["injected_prompt"] = "Quy định bảo hành thiết bị điện tử của TechMart gồm những gì?"
-                    st.rerun()
+                st.button(
+                    "🛡️ Quy định bảo hành?",
+                    key="quick_faq_3",
+                    use_container_width=True,
+                    on_click=_set_injected_prompt,
+                    args=("Quy định bảo hành thiết bị điện tử của TechMart gồm những gì?",),
+                )
             with c4:
-                if st.button("👨‍💼 Gặp nhân viên", key="quick_faq_4", use_container_width=True):
-                    st.session_state["injected_prompt"] = "Gặp nhân viên"
-                    st.rerun()
+                st.button(
+                    "👨‍💼 Gặp nhân viên",
+                    key="quick_faq_4",
+                    use_container_width=True,
+                    on_click=_set_injected_prompt,
+                    args=("Gặp nhân viên",),
+                )
 
-    # 5. HIỂN THỊ LỊCH SỬ TIN NHẮN TỰ ĐỘNG CẬP NHẬT
-    render_live_messages(api=api, active_conv_id=active_conv_id)
+    # Đọc trước prompt nếu vừa gửi để ẩn banner trống
+    pending_prompt = st.session_state.get("customer_chat_input") or st.session_state.get("injected_prompt")
+    # 5. HIỂN THỊ LỊCH SỬ TIN NHẮN (Chỉ polling realtime khi có ticket WAITING / IN_PROGRESS)
+    if is_handoff_active:
+        render_live_messages(api=api, active_conv_id=active_conv_id)
+    else:
+        _render_messages_body(
+            api=api,
+            active_conv_id=active_conv_id,
+            messages=messages,
+            hide_empty_hint=bool(pending_prompt),
+        )
 
     # 6. NHẬP CÂU HỎI MỚI (st.chat_input)
     prompt = st.chat_input(
@@ -416,41 +539,39 @@ def render_customer_chat(api: APIClient, current_user: dict):
             except Exception as exc:
                 st.error(f"❌ Không thể gửi tin nhắn: {exc}")
         else:
-            # Ngược lại -> Gửi cho Bot AI xử lý
+            # Ngược lại -> Stream phản hồi từ Bot AI bằng st.write_stream
             with st.chat_message("assistant", avatar="🤖"):
-                with st.spinner("AI đang tra cứu tài liệu và trả lời..."):
-                    try:
-                        resp = api.send_chat(
+                stream_meta: Dict[str, Any] = {}
+                try:
+                    st.write_stream(
+                        api.stream_chat(
                             message=user_text,
                             conversation_id=active_conv_id,
+                            result_meta=stream_meta,
                         )
+                    )
 
-                        if not active_conv_id and resp.get("conversation_id"):
-                            st.session_state["active_conv_id"] = resp["conversation_id"]
-
-                        answer = resp.get("answer", "")
-                        if answer:
-                            st.markdown(answer)
-
-                        if resp.get("is_fallback"):
-                            st.warning(
-                                "⚠️ Hệ thống chưa tìm thấy thông tin phù hợp trong tài liệu. "
-                                "Yêu cầu của bạn đã được chuyển đến nhân viên chăm sóc khách hàng (CSKH)."
-                            )
-
-                        sources = resp.get("sources", [])
-                        if sources:
-                            with st.expander("📚 Nguồn tài liệu tham khảo"):
-                                for idx, s in enumerate(sources, 1):
-                                    score_pct = s.get('similarity_score', 0) * 100
-                                    st.markdown(
-                                        f"**{idx}. 📄 `{s.get('filename')}`** "
-                                        f"— Đoạn #{s.get('chunk_index')} | Độ tương đồng: **{score_pct:.1f}%**"
-                                    )
-                                    st.caption(f"_{s.get('content_excerpt')}_")
-
+                    if not active_conv_id and stream_meta.get("conversation_id"):
+                        st.session_state["active_conv_id"] = stream_meta["conversation_id"]
                         st.rerun()
 
-                    except Exception as exc:
-                        st.error(f"❌ Không thể xử lý câu hỏi: {exc}")
-                        st.info("💡 Bạn có thể nhấn nút **'🆘 Gặp nhân viên CSKH'** ở phía trên để được hỗ trợ trực tiếp.")
+                    if stream_meta.get("is_fallback"):
+                        st.warning(
+                            "⚠️ Hệ thống chưa tìm thấy thông tin phù hợp trong tài liệu. "
+                            "Yêu cầu của bạn đã được chuyển đến nhân viên chăm sóc khách hàng (CSKH)."
+                        )
+
+                    sources = stream_meta.get("sources", [])
+                    if sources:
+                        with st.expander("📚 Nguồn tài liệu tham khảo"):
+                            for idx, s in enumerate(sources, 1):
+                                score_pct = s.get('similarity_score', 0) * 100
+                                st.markdown(
+                                    f"**{idx}. 📄 `{s.get('filename')}`** "
+                                    f"— Đoạn #{s.get('chunk_index')} | Độ tương đồng: **{score_pct:.1f}%**"
+                                )
+                                st.caption(f"_{s.get('content_excerpt')}_")
+
+                except Exception as exc:
+                    st.error(f"❌ Không thể xử lý câu hỏi: {exc}")
+                    st.info("💡 Bạn có thể nhấn nút **'🆘 Gặp nhân viên CSKH'** ở phía trên để được hỗ trợ trực tiếp.")

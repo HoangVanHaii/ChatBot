@@ -5,9 +5,14 @@ Builds the structured generation chain grounded on retrieved context and convers
 
 import logging
 from typing import Any, Dict, Optional
+from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableSerializable
 
-from app.ai.chains.prompt_templates import RAG_PROMPT_TEMPLATE, RAGOutput
+from app.ai.chains.prompt_templates import (
+    RAG_PROMPT_TEMPLATE,
+    RAG_STREAM_PROMPT_TEMPLATE,
+    RAGOutput,
+)
 from app.core.config import get_settings
 from app.core.exceptions import ServiceUnavailableException
 
@@ -42,6 +47,30 @@ def create_rag_chain() -> RunnableSerializable[Dict[str, Any], RAGOutput]:
 
     except Exception as exc:
         logger.error(f"Khởi tạo RAG Chain với Gemini thất bại: {exc}")
+        raise ServiceUnavailableException(
+            message="Không thể kết nối đến Google Gemini LLM API",
+            details={"model": settings.GEMINI_CHAT_MODEL, "error": str(exc)},
+        )
+
+
+def create_streaming_rag_chain() -> RunnableSerializable[Dict[str, Any], str]:
+    """Khởi tạo LangChain LCEL Runnable streaming văn bản với ChatGoogleGenerativeAI."""
+    settings = get_settings()
+
+    try:
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        llm = ChatGoogleGenerativeAI(
+            model=settings.GEMINI_CHAT_MODEL,
+            google_api_key=settings.GOOGLE_API_KEY,
+            temperature=0.2,
+            max_output_tokens=1024,
+            timeout=30.0,
+        )
+        return RAG_STREAM_PROMPT_TEMPLATE | llm | StrOutputParser()
+
+    except Exception as exc:
+        logger.error(f"Khởi tạo Streaming RAG Chain với Gemini thất bại: {exc}")
         raise ServiceUnavailableException(
             message="Không thể kết nối đến Google Gemini LLM API",
             details={"model": settings.GEMINI_CHAT_MODEL, "error": str(exc)},

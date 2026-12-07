@@ -7,12 +7,13 @@ Source Citation Formatting, and Fallback / Human Handoff Decisions.
 from dataclasses import dataclass, field
 import logging
 import re
+import threading
 from typing import Any, Dict, List, Optional
 import uuid
 
 from app.ai.chains.prompt_templates import RAGOutput
-from app.ai.chains.rag_chain import create_rag_chain
-from app.ai.vectorstore.faiss_store import FAISSVectorStore
+from app.ai.chains.rag_chain import create_rag_chain, create_streaming_rag_chain
+from app.ai.vectorstore.faiss_store import FAISSVectorStore, get_shared_faiss_store
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -111,14 +112,26 @@ class RAGSystem:
         vector_store: Optional[FAISSVectorStore] = None,
     ):
         self.settings = get_settings()
-        self.vector_store = vector_store or FAISSVectorStore()
+        self.vector_store = vector_store or get_shared_faiss_store()
         self._chain = None
+        self._stream_chain = None
+        self._chain_lock = threading.RLock()
 
     def _get_chain(self):
-        """Khởi tạo lazy RAG Chain."""
+        """Khởi tạo lazy RAG Chain (thread-safe)."""
         if self._chain is None:
-            self._chain = create_rag_chain()
+            with self._chain_lock:
+                if self._chain is None:
+                    self._chain = create_rag_chain()
         return self._chain
+
+    def _get_stream_chain(self):
+        """Khởi tạo lazy Streaming RAG Chain (thread-safe)."""
+        if self._stream_chain is None:
+            with self._chain_lock:
+                if self._stream_chain is None:
+                    self._stream_chain = create_streaming_rag_chain()
+        return self._stream_chain
 
     def retrieve_context(
         self,
@@ -329,4 +342,149 @@ class RAGSystem:
             logger.error(f"Lỗi khi thực thi RAG Chain: {exc}", exc_info=True)
             # Phân biệt lỗi kỹ thuật với fallback nghiệp vụ
             raise
+
+    async def stream_question(
+        self,
+        question: str,
+        conversation_id: Optional[uuid.UUID] = None,
+        recent_messages: Optional[List[Dict[str, str]]] = None,
+    ):
+        """Stream câu trả lời theo từng token bằng chain.astream(), giữ nguyên logic RAG & fallback."""
+        clean_question = question.strip()
+        logger.info(f"RAG Streaming câu hỏi: '{clean_question[:40]}...' | Conv: {conversation_id}")
+
+        # 0. Chitchat Check
+        conversational_reply = self.check_conversational_query(clean_question)
+        if conversational_reply:
+            yield {"type": "token", "content": conversational_reply}
+            yield {
+                "type": "done",
+                "answer": conversational_reply,
+                "is_fallback": False,
+                "confidence_score": 1.0,
+                "fallback_reason": None,
+                "sources": [],
+            }
+            return
+
+        # 1. Retrieval từ FAISS
+        citations = self.retrieve_context(clean_question)
+
+        # 2. Early Fallback nếu không có chunk đạt ngưỡng
+        if not citations:
+            fallback_msg = (
+                "Dạ, hệ thống chưa tìm thấy thông tin phù hợp trong cơ sở tri thức cho câu hỏi của Bạn. "
+                "Yêu cầu của Bạn đã được chuyển đến nhân viên chăm sóc khách hàng để được hỗ trợ chu đáo nhất."
+            )
+            yield {"type": "token", "content": fallback_msg}
+            yield {
+                "type": "done",
+                "answer": fallback_msg,
+                "is_fallback": True,
+                "confidence_score": 0.0,
+                "fallback_reason": f"Độ tương đồng tài liệu dưới ngưỡng {self.settings.SIMILARITY_THRESHOLD}",
+                "sources": [],
+            }
+            return
+
+        context_parts = [
+            f"[{idx}] (Nguồn: {cite.filename} | Độ khớp: {cite.similarity_score * 100:.1f}%):\n{cite.full_content or cite.content_excerpt}"
+            for idx, cite in enumerate(citations, 1)
+        ]
+        formatted_context = "\n\n".join(context_parts)
+        history_text = self.build_history_context(recent_messages)
+
+        stream_chain = self._get_stream_chain()
+        run_config = {
+            "run_name": "RAG_Customer_Support_Stream",
+            "metadata": {
+                "conversation_id": str(conversation_id) if conversation_id else "unknown",
+                "project": self.settings.LANGCHAIN_PROJECT,
+                "top_sources_count": len(citations),
+            },
+        }
+
+        MARKER = "[[FALLBACK]]"
+        prefix_buf = ""
+        header_resolved = False
+        is_fallback = False
+        answer_chunks: List[str] = []
+
+        async for chunk in stream_chain.astream(
+            {
+                "retrieved_context": formatted_context,
+                "conversation_history": history_text,
+                "user_question": clean_question,
+            },
+            config=run_config,
+        ):
+            text = chunk if isinstance(chunk, str) else getattr(chunk, "content", str(chunk))
+            if not text:
+                continue
+
+            if not header_resolved:
+                prefix_buf += text
+                stripped = prefix_buf.lstrip()
+                if len(stripped) < len(MARKER) and MARKER.startswith(stripped):
+                    continue
+                header_resolved = True
+                if stripped.startswith(MARKER):
+                    is_fallback = True
+                    out_text = stripped[len(MARKER):].lstrip()
+                else:
+                    out_text = prefix_buf
+                if out_text:
+                    answer_chunks.append(out_text)
+                    yield {"type": "token", "content": out_text}
+            else:
+                answer_chunks.append(text)
+                yield {"type": "token", "content": text}
+
+        if not header_resolved and prefix_buf:
+            stripped = prefix_buf.lstrip()
+            if stripped.startswith(MARKER):
+                is_fallback = True
+                out_text = stripped[len(MARKER):].lstrip()
+            else:
+                out_text = prefix_buf
+            if out_text:
+                answer_chunks.append(out_text)
+                yield {"type": "token", "content": out_text}
+
+        full_answer = "".join(answer_chunks).strip()
+        if not full_answer:
+            is_fallback = True
+            full_answer = (
+                "Dạ, hệ thống chưa nhận diện được thông tin chắc chắn từ tài liệu cho câu hỏi này. "
+                "Yêu cầu của Bạn đang được chuyển tiếp tới nhân viên CSKH để hỗ trợ trực tiếp."
+            )
+            yield {"type": "token", "content": full_answer}
+        elif is_fallback:
+            suffix = "\n\n*(Yêu cầu của Bạn đang được chuyển tiếp tới nhân viên CSKH để hỗ trợ trực tiếp)*"
+            full_answer += suffix
+            yield {"type": "token", "content": suffix}
+
+        top_score = max((c.similarity_score for c in citations), default=0.0)
+        yield {
+            "type": "done",
+            "answer": full_answer,
+            "is_fallback": is_fallback,
+            "confidence_score": 0.0 if is_fallback else float(top_score),
+            "fallback_reason": "LLM xác định nội dung trong tài liệu không đủ để kết luận." if is_fallback else None,
+            "sources": citations,
+        }
+
+
+_shared_rag_lock = threading.RLock()
+_shared_rag_system: Optional[RAGSystem] = None
+
+
+def get_shared_rag_system() -> RAGSystem:
+    """Trả về singleton RAGSystem dùng chung trong process (thread-safe)."""
+    global _shared_rag_system
+    if _shared_rag_system is None:
+        with _shared_rag_lock:
+            if _shared_rag_system is None:
+                _shared_rag_system = RAGSystem(vector_store=get_shared_faiss_store())
+    return _shared_rag_system
 

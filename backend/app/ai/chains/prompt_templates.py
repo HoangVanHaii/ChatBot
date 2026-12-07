@@ -73,3 +73,30 @@ Vui lòng phân tích CONTEXT và trả lời dưới dạng cấu trúc quy đ�
     ),
 ])
 
+STREAM_SYSTEM_PROMPT = SYSTEM_PROMPT + """
+
+5. ĐỊNH DẠNG STREAMING:
+   - Trả lời trực tiếp bằng văn bản thuần/markdown tiếng Việt (KHÔNG bọc JSON).
+   - Nếu CONTEXT không đủ thông tin để trả lời (cần chuyển tiếp nhân viên CSKH), hãy bắt đầu câu trả lời bằng đúng cụm `[[FALLBACK]] ` rồi mới viết lời xin lỗi/chuyển tiếp lịch sự."""
+
+RAG_STREAM_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
+    ("system", STREAM_SYSTEM_PROMPT),
+    (
+        "human",
+        """CONTEXT NỘI BỘ (TRI THỨC XÁC THỰC TỪ DOANH NGHIỆP):
+--------------------------------------------------
+{retrieved_context}
+--------------------------------------------------
+
+LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:
+--------------------------------------------------
+{conversation_history}
+--------------------------------------------------
+
+CÂU HỎI MỚI CỦA KHÁCH HÀNG:
+{user_question}
+
+Vui lòng trả lời trực tiếp bằng tiếng Việt."""
+    ),
+])
+

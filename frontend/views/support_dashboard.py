@@ -51,9 +51,19 @@ def calculate_inactivity_countdown(messages):
         return 300, "05:00"
 
 
-@st.fragment(run_every=2)
+def _select_ticket(ticket_id: str) -> None:
+    """Callback chọn ticket để xử lý (tránh st.rerun() thừa)."""
+    st.session_state["selected_ticket_id"] = ticket_id
+
+
+def _load_more_staff_messages(limit_key: str, step: int = 20) -> None:
+    """Callback tải thêm 20 tin nhắn cũ ở khung chat nhân viên."""
+    st.session_state[limit_key] = st.session_state.get(limit_key, 20) + step
+
+
+@st.fragment(run_every=5)
 def render_live_support_workspace(api: APIClient):
-    """Khu vực làm việc thời gian thực tự động cập nhật mỗi 2 giây."""
+    """Khu vực làm việc thời gian thực tự động cập nhật mỗi 5 giây."""
     # 1. TỰ ĐỘNG CHUYỂN BỘ LỌC NẾU CÓ YÊU CẦU CHUYỂN TAB (VD: TỪ TIẾP NHẬN -> ĐANG XỬ LÝ)
     if "target_staff_filter" in st.session_state:
         st.session_state["staff_filter_radio"] = st.session_state.pop("target_staff_filter")
@@ -73,8 +83,7 @@ def render_live_support_workspace(api: APIClient):
             horizontal=True,
         )
     with col_action:
-        if st.button("🔄 Làm mới", use_container_width=True):
-            st.rerun()
+        st.button("🔄 Làm mới", use_container_width=True)
 
     st.divider()
 
@@ -119,9 +128,14 @@ def render_live_support_workspace(api: APIClient):
                 is_selected = (st.session_state.get("selected_ticket_id") == t_id)
 
                 label = f"{icon} {subj[:28]}"
-                if st.button(label, key=f"tick_{t_id}", use_container_width=True, disabled=is_selected):
-                    st.session_state["selected_ticket_id"] = t_id
-                    st.rerun()
+                st.button(
+                    label,
+                    key=f"tick_{t_id}",
+                    use_container_width=True,
+                    disabled=is_selected,
+                    on_click=_select_ticket,
+                    args=(t_id,),
+                )
 
                 # Chú thích tóm tắt dưới nút
                 if is_selected:
@@ -245,24 +259,40 @@ def render_live_support_workspace(api: APIClient):
                     except Exception as e:
                         st.error(f"❌ Không thể kết thúc: {e}")
 
-        # 3. LỊCH SỬ ĐOẠN CHAT TRỰC TIẾP (GIỮA KHÁCH HÀNG, BOT AI VÀ NHÂN VIÊN)
+        # 3. LỊCH SỬ ĐOẠN CHAT TRỰC TIẾP (PHÂN TRANG 20 TIN NHẮN GẦN NHẤT)
         st.markdown("<h5 style='margin-top: 14px; margin-bottom: 8px; font-weight: 700; color: #1e293b;'>📜 Nội dung cuộc hội thoại</h5>", unsafe_allow_html=True)
         chat_container = st.container(height=360)
         with chat_container:
             if not messages:
                 st.caption("Chưa có tin nhắn trong hội thoại này.")
-            for m in messages:
-                sender = m.get("sender_type")
-                txt = m.get("message", "")
-                if sender == "CUSTOMER":
-                    with st.chat_message("user"):
-                        st.markdown(f"**[Khách hàng]:** {txt}")
-                elif sender == "AI":
-                    with st.chat_message("assistant", avatar="🤖"):
-                        st.markdown(f"**[Trợ lý AI]:** {txt}")
-                elif sender == "STAFF":
-                    with st.chat_message("assistant", avatar="👨‍💼"):
-                        st.markdown(f"**[Nhân viên CSKH]:** {txt}")
+            else:
+                staff_limit_key = f"staff_msg_limit_{conv_id}"
+                staff_limit = st.session_state.get(staff_limit_key, 20)
+                if len(messages) > staff_limit:
+                    remaining = len(messages) - staff_limit
+                    st.button(
+                        f"⬆️ Xem thêm tin nhắn cũ ({remaining} tin)",
+                        key=f"btn_staff_load_more_{conv_id}",
+                        on_click=_load_more_staff_messages,
+                        args=(staff_limit_key, 20),
+                        use_container_width=True,
+                    )
+                    visible_messages = messages[-staff_limit:]
+                else:
+                    visible_messages = messages
+
+                for m in visible_messages:
+                    sender = m.get("sender_type")
+                    txt = m.get("message", "")
+                    if sender == "CUSTOMER":
+                        with st.chat_message("user"):
+                            st.markdown(f"**[Khách hàng]:** {txt}")
+                    elif sender == "AI":
+                        with st.chat_message("assistant", avatar="🤖"):
+                            st.markdown(f"**[Trợ lý AI]:** {txt}")
+                    elif sender == "STAFF":
+                        with st.chat_message("assistant", avatar="👨‍💼"):
+                            st.markdown(f"**[Nhân viên CSKH]:** {txt}")
 
         # 4. KHUNG SOẠN TIN NHẮN TRỰC TIẾP (CHỈ HIỂN THỊ KHI ĐANG HỖ TRỢ IN_PROGRESS)
         if curr_stt == "IN_PROGRESS":
@@ -310,38 +340,66 @@ def render_support_dashboard(api: APIClient, current_user: dict):
     st.components.v1.html(
         f"""
         <script>
-            try {{
-                const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-                let host = 'localhost';
+            (function() {{
                 try {{
-                    host = window.parent.location.hostname || window.location.hostname || 'localhost';
-                }} catch(e) {{
-                    host = window.location.hostname || 'localhost';
-                }}
-                const wsUrl = proto + '//' + host + ':8000/api/v1/ws/support/tickets?token=' + encodeURIComponent("{ws_token}");
-                const ws = new WebSocket(wsUrl);
-
-                ws.onmessage = function(event) {{
+                    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    let host = 'localhost';
                     try {{
-                        const data = JSON.parse(event.data);
-                        if (data.event === "new_ticket") {{
-                            // Âm thanh chuông báo khi có yêu cầu mới
+                        host = window.parent.location.hostname || window.location.hostname || 'localhost';
+                    }} catch(e) {{
+                        host = window.location.hostname || 'localhost';
+                    }}
+                    const wsUrl = proto + '//' + host + ':8000/api/v1/ws/support/tickets?token=' + encodeURIComponent("{ws_token}");
+                    const pWin = window.parent || window;
+                    if (pWin.__staffWs && pWin.__staffWsUrl === wsUrl && pWin.__staffWs.readyState <= 1) {{
+                        return;
+                    }}
+                    if (pWin.__staffWsReconnectTimer) {{
+                        clearTimeout(pWin.__staffWsReconnectTimer);
+                        pWin.__staffWsReconnectTimer = null;
+                    }}
+                    if (pWin.__staffWs) {{
+                        try {{ pWin.__staffWs.close(); }} catch(e) {{}}
+                    }}
+                    pWin.__staffWsUrl = wsUrl;
+
+                    function connectStaffWs() {{
+                        if (pWin.__staffWsUrl !== wsUrl) return;
+                        if (pWin.__staffWs && pWin.__staffWs.readyState <= 1) return;
+                        const ws = new WebSocket(wsUrl);
+                        pWin.__staffWs = ws;
+
+                        ws.onmessage = function(event) {{
                             try {{
-                                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                                const osc = ctx.createOscillator();
-                                const gain = ctx.createGain();
-                                osc.connect(gain);
-                                gain.connect(ctx.destination);
-                                osc.frequency.value = 880;
-                                gain.gain.setValueAtTime(0.2, ctx.currentTime);
-                                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
-                                osc.start();
-                                osc.stop(ctx.currentTime + 0.4);
-                            }} catch(e) {{}}
-                        }}
-                    }} catch (e) {{}}
-                }};
-            }} catch(e) {{}}
+                                const data = JSON.parse(event.data);
+                                if (data.event === "new_ticket") {{
+                                    // Âm thanh chuông báo khi có yêu cầu mới
+                                    try {{
+                                        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                                        const osc = ctx.createOscillator();
+                                        const gain = ctx.createGain();
+                                        osc.connect(gain);
+                                        gain.connect(ctx.destination);
+                                        osc.frequency.value = 880;
+                                        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                                        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+                                        osc.start();
+                                        osc.stop(ctx.currentTime + 0.4);
+                                    }} catch(e) {{}}
+                                }}
+                            }} catch (e) {{}}
+                        }};
+
+                        ws.onclose = function() {{
+                            if (pWin.__staffWsUrl !== wsUrl) return;
+                            if (pWin.__staffWsReconnectTimer) clearTimeout(pWin.__staffWsReconnectTimer);
+                            pWin.__staffWsReconnectTimer = setTimeout(connectStaffWs, 2500);
+                        }};
+                    }}
+
+                    connectStaffWs();
+                }} catch(e) {{}}
+            }})();
         </script>
         """,
         height=0,

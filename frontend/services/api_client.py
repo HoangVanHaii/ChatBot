@@ -5,11 +5,22 @@ file uploads, chat interactions, and admin operations.
 Encapsulates detailed error handling and friendly Vietnamese error messages.
 """
 
+import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 import httpx
+import streamlit as st
 
 BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://localhost:8000/api/v1")
+
+
+@st.cache_resource
+def _get_shared_http_client() -> httpx.Client:
+    """Tái sử dụng connection pool httpx.Client dùng chung, không lưu header/cookie theo user."""
+    return httpx.Client(
+        limits=httpx.Limits(max_keepalive_connections=20, max_connections=50),
+        headers={"Accept": "application/json"},
+    )
 
 
 class APIClientException(Exception):
@@ -113,15 +124,21 @@ class APIClient:
             req_headers.update(headers)
 
         try:
-            with httpx.Client(timeout=timeout, headers=req_headers) as client:
-                resp = client.request(method=method, url=url, **kwargs)
-                if resp.is_error:
-                    error_msg = parse_api_error(resp)
-                    raise APIClientException(
-                        message=error_msg,
-                        status_code=resp.status_code,
-                    )
-                return resp.json()
+            client = _get_shared_http_client()
+            resp = client.request(
+                method=method,
+                url=url,
+                timeout=timeout,
+                headers=req_headers,
+                **kwargs,
+            )
+            if resp.is_error:
+                error_msg = parse_api_error(resp)
+                raise APIClientException(
+                    message=error_msg,
+                    status_code=resp.status_code,
+                )
+            return resp.json()
         except httpx.ConnectError:
             raise APIClientException(
                 message="Không thể kết nối tới máy chủ Backend (FastAPI). Vui lòng đảm bảo container Backend đang chạy.",
@@ -204,6 +221,90 @@ class APIClient:
             timeout=60.0,
             json=payload,
         )
+
+    def stream_chat(
+        self,
+        message: str,
+        conversation_id: Optional[str] = None,
+        result_meta: Optional[Dict[str, Any]] = None,
+        timeout: float = 60.0,
+    ) -> Iterator[str]:
+        """Stream câu trả lời từ /chat/stream qua SSE, trả về từng đoạn văn bản."""
+        url = f"{self.base_url}/chat/stream"
+        payload: Dict[str, Any] = {"message": message}
+        if conversation_id:
+            payload["conversation_id"] = conversation_id
+
+        req_headers = dict(self.headers)
+        req_headers["Accept"] = "text/event-stream"
+        client = _get_shared_http_client()
+        received_done = False
+
+        try:
+            with client.stream(
+                "POST",
+                url,
+                json=payload,
+                headers=req_headers,
+                timeout=timeout,
+            ) as resp:
+                if resp.is_error:
+                    resp.read()
+                    raise APIClientException(
+                        message=parse_api_error(resp),
+                        status_code=resp.status_code,
+                    )
+
+                for raw_line in resp.iter_lines():
+                    if not raw_line:
+                        continue
+                    line = raw_line.strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if not data_str:
+                        continue
+                    evt = json.loads(data_str)
+                    ev_type = evt.get("event")
+                    if ev_type == "meta" and result_meta is not None:
+                        if evt.get("conversation_id"):
+                            result_meta["conversation_id"] = evt["conversation_id"]
+                    elif ev_type == "token":
+                        chunk = evt.get("content", "")
+                        if chunk:
+                            yield chunk
+                    elif ev_type == "done":
+                        received_done = True
+                        if result_meta is not None:
+                            result_meta.update(evt)
+                    elif ev_type == "error":
+                        raise APIClientException(
+                            message=evt.get("message", "Lỗi khi stream câu trả lời."),
+                            status_code=500,
+                        )
+        except httpx.ConnectError:
+            raise APIClientException(
+                message="Không thể kết nối tới máy chủ Backend (FastAPI).",
+                status_code=503,
+            )
+        except httpx.TimeoutException:
+            raise APIClientException(
+                message="Kết nối stream bị quá thời gian (Timeout). Vui lòng thử lại.",
+                status_code=504,
+            )
+        except APIClientException:
+            raise
+        except Exception as exc:
+            raise APIClientException(
+                message=f"Kết nối stream bị gián đoạn: {str(exc)}",
+                status_code=500,
+            )
+
+        if not received_done:
+            raise APIClientException(
+                message="Luồng phản hồi bị đứt giữa chừng trước khi hoàn tất.",
+                status_code=502,
+            )
 
     # --------------------------------------------------------------------------
     # DOCUMENTS & KNOWLEDGE BASE

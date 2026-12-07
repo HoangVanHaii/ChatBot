@@ -144,46 +144,55 @@ html, body, [class*="css"] {
     height: 8px;
     background-color: #10b981;
     border-radius: 50%;
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-    animation: pulse-animation 1.6s infinite cubic-bezier(0.45, 0, 0.55, 1);
+    animation: pulse-animation 1.8s infinite ease-in-out;
 }
 @keyframes pulse-animation {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
 }
 
 /* ==============================================================================
    SIDEBAR & PROFILE CARD DESIGN SYSTEM (MODERN SAAS DASHBOARD UI)
    ============================================================================== */
-[data-testid="stSidebar"][aria-expanded="true"],
-section[data-testid="stSidebar"][aria-expanded="true"] {
+[data-testid="stSidebar"],
+section[data-testid="stSidebar"] {
+    position: relative !important;
     width: 21rem !important;
-    min-width: 18rem !important;
-    max-width: 22rem !important;
+    min-width: 21rem !important;
+    max-width: 21rem !important;
+    flex: 0 0 21rem !important;
+    height: 100vh !important;
+    height: 100dvh !important;
     background-color: #f8fafc !important;
     border-right: 1px solid #e2e8f0 !important;
     overflow-x: hidden !important;
-    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        min-width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        max-width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="true"],
+section[data-testid="stSidebar"][aria-expanded="true"] {
+    margin-left: 0 !important;
+    transform: translateX(0) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
 }
 
 [data-testid="stSidebar"][aria-expanded="false"],
 section[data-testid="stSidebar"][aria-expanded="false"] {
-    width: 0 !important;
-    min-width: 0 !important;
-    max-width: 0 !important;
-    border: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        min-width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        max-width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        padding 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        border-width 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    margin-left: -21rem !important;
+    transform: translateX(-100%) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+[data-testid="stSidebarCollapsedControl"] {
+    z-index: 999991 !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
 }
 
 [data-testid="stSidebar"],
@@ -195,30 +204,55 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
     max-width: 100% !important;
 }
 
-/* Nút đóng/mở Sidebar (Collapse Button) nằm cố định góc trên, không chiếm diện tích trong luồng nội dung */
+[data-testid="stSidebarContent"] {
+    scrollbar-gutter: stable !important;
+}
+
+[data-testid="stDataFrame"],
+[data-testid="stTable"],
+table {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+}
+
+[data-testid="stSpinner"] {
+    min-height: 2.2rem !important;
+}
+
+[data-stale="true"] {
+    opacity: 1 !important;
+    transition: none !important;
+}
+
+/* Nút đóng Sidebar (Collapse Button) nằm gọn góc trên phải, không đè lên Profile Card */
 [data-testid="stSidebarHeader"] {
-    position: absolute !important;
-    top: 6px !important;
-    right: 8px !important;
-    z-index: 99 !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 28px !important;
+    min-height: 28px !important;
     padding: 0 !important;
-    margin: 0 !important;
-    height: auto !important;
-    min-height: unset !important;
+    margin: 0 0 6px 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
     background: transparent !important;
 }
 
 [data-testid="stSidebarCollapseButton"] {
-    position: absolute !important;
-    top: 6px !important;
-    right: 8px !important;
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
     z-index: 99 !important;
     margin: 0 !important;
     padding: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
 }
 
 [data-testid="stSidebarCollapseButton"] button {
-    background: rgba(255, 255, 255, 0.9) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    background: rgba(255, 255, 255, 0.95) !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 8px !important;
     width: 26px !important;
@@ -229,7 +263,7 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
     justify-content: center !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
     color: #64748b !important;
-    transition: all 0.15s ease !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 [data-testid="stSidebarCollapseButton"] button:hover {
@@ -257,7 +291,7 @@ section[data-testid="stSidebar"][aria-expanded="false"] {
     padding: 10px 12px !important;
     margin-bottom: 12px !important;
     box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 2px 6px -2px rgba(15, 23, 42, 0.04) !important;
-    transition: all 0.2s ease !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
 }
 .sidebar-profile-card:hover {
     border-color: #cbd5e1 !important;
@@ -420,7 +454,7 @@ div[data-testid="stElementContainer"]:has(.new-conv-wrapper) + div[data-testid="
     min-height: 44px !important;
     width: 100% !important;
     box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -476,7 +510,7 @@ div[data-testid="stElementContainer"]:has(.new-conv-wrapper) + div[data-testid="
     font-size: 13px !important;
     color: #0f172a !important;
     padding: 8px 12px !important;
-    transition: all 0.2s ease !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) !important;
 }
 [data-testid="stSidebar"] [data-testid="stTextInput"] input:focus {
@@ -595,7 +629,7 @@ div[data-testid="stElementContainer"]:has(.logout-wrapper) + div[data-testid="st
     font-weight: 600 !important;
     padding: 8px 14px !important;
     min-height: 40px !important;
-    transition: all 0.2s ease !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
     box-shadow: 0 1px 2px rgba(220, 38, 38, 0.05) !important;
 }
 div[data-testid="stElementContainer"]:has(.logout-wrapper) + div[data-testid="stElementContainer"] button:hover {
@@ -630,7 +664,7 @@ div[data-testid="stElementContainer"]:has(.logout-wrapper) {
     border-radius: 14px !important;
     padding: 16px 20px !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
-    transition: all 0.2s ease !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
 }
 [data-testid="stMetric"]:hover {
     border-color: #cbd5e1 !important;
@@ -646,7 +680,7 @@ button[kind="primary"] {
     color: #ffffff !important;
     font-weight: 600 !important;
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22) !important;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 button[kind="primary"]:hover {
     transform: translateY(-1px) !important;
@@ -656,7 +690,7 @@ button[kind="primary"]:hover {
 button[kind="secondary"] {
     border-radius: 10px !important;
     font-weight: 600 !important;
-    transition: all 0.2s ease !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
 }
 button[kind="secondary"]:hover {
     transform: translateY(-1px) !important;
@@ -669,6 +703,8 @@ button[kind="secondary"]:hover {
     padding: 6px;
     border-radius: 12px;
     justify-content: center !important;
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
 }
 
 /* Căn giữa bộ lọc radio horizontal */
@@ -689,72 +725,24 @@ div[data-testid="stRadio"] > div[role="radiogroup"] {
 }
 
 /* ==============================================================================
-   ANIMATION TIN NHẮN NHẢY LÊN (SPRING BOUNCE ENTRANCE ANIMATION)
+   KHUNG TIN NHẮN CHAT (KHÔNG REPLAY ANIMATION KHI RERUN)
    ============================================================================== */
-html, body, section.main, [data-testid="stMainBlockContainer"], [data-testid="stAppViewContainer"] {
-    scroll-behavior: smooth !important;
-}
-
-@keyframes userMessageBounceUp {
-    0% {
-        opacity: 0;
-        transform: translateY(28px) scale(0.92);
-        filter: blur(1.5px);
-    }
-    60% {
-        opacity: 0.96;
-        transform: translateY(-4px) scale(1.02);
-        filter: blur(0);
-    }
-    85% {
-        transform: translateY(1.5px) scale(0.995);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-        filter: blur(0);
-    }
-}
-
-@keyframes assistantMessageBounceUp {
-    0% {
-        opacity: 0;
-        transform: translateY(24px) scale(0.94);
-        filter: blur(1.5px);
-    }
-    60% {
-        opacity: 0.96;
-        transform: translateY(-3px) scale(1.015);
-        filter: blur(0);
-    }
-    85% {
-        transform: translateY(1px) scale(0.998);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-        filter: blur(0);
-    }
-}
-
 /* Chat Messages Bubble - Co giãn vừa vặn theo nội dung tin nhắn (Fit Content, không kéo dài hết hàng) */
 [data-testid="stChatMessage"] {
     display: flex !important;
     align-items: flex-start !important;
     width: fit-content !important;
+    min-width: 0 !important;
     max-width: 82% !important;
     background-color: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 16px !important;
-    padding: 8px 14px !important;
+    padding: 10px 16px !important;
     margin-bottom: 12px !important;
     margin-right: auto !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
-    word-break: break-word !important;
+    overflow-wrap: break-word !important;
     gap: 10px !important;
-    animation: assistantMessageBounceUp 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.15) both !important;
-    transform-origin: bottom left !important;
-    will-change: transform, opacity;
 }
 
 /* Avatar: Căn chỉnh ngay hàng trên cùng với dòng chữ đầu tiên */
@@ -766,7 +754,7 @@ html, body, section.main, [data-testid="stMainBlockContainer"], [data-testid="st
     align-self: flex-start !important;
 }
 
-/* Tin nhắn của Khách hàng (User): Căn lề phải, nền xanh ngọc pastel dịu mắt, animation nhảy lên từ góc phải dưới */
+/* Tin nhắn của Khách hàng (User): Căn lề phải, nền xanh ngọc pastel dịu mắt */
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]),
 [data-testid="stChatMessage"]:has([data-testid*="AvatarUser"]),
 [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
@@ -775,21 +763,13 @@ html, body, section.main, [data-testid="stMainBlockContainer"], [data-testid="st
     flex-direction: row-reverse !important;
     background-color: #f0fdf4 !important;
     border: 1px solid #bbf7d0 !important;
-    animation: userMessageBounceUp 0.42s cubic-bezier(0.18, 0.89, 0.32, 1.15) both !important;
-    transform-origin: bottom right !important;
-}
-
-/* Tin nhắn của Assistant / Bot AI & Nhân viên CSKH */
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]),
-[data-testid="stChatMessage"]:has([data-testid*="AvatarAssistant"]),
-[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
-    animation: assistantMessageBounceUp 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.15) both !important;
-    transform-origin: bottom left !important;
 }
 
 /* Triệt tiêu hoàn toàn margin-top thừa của stChatMessageContent và p làm chữ bị tụt xuống dưới */
 [data-testid="stChatMessageContent"] {
-    width: fit-content !important;
+    flex: 1 1 auto !important;
+    width: max-content !important;
+    max-width: 100% !important;
     min-width: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -816,6 +796,18 @@ html, body, section.main, [data-testid="stMainBlockContainer"], [data-testid="st
 
 [data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"] > p + p {
     margin-top: 6px !important;
+}
+
+[data-testid="stChatMessageContent"] pre,
+[data-testid="stChatMessageContent"] table {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    display: block !important;
+}
+
+[data-testid="stChatMessageContent"] code {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
 }
 
 /* ==============================================================================
@@ -868,7 +860,7 @@ html, body, section.main, [data-testid="stMainBlockContainer"], [data-testid="st
     display: flex !important;
     align-items: center !important;
     gap: 12px !important;
-    transition: all 0.2s ease !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
 }
 
 [data-testid="stChatInputContainer"]:focus-within {
@@ -894,7 +886,7 @@ html, body, section.main, [data-testid="stMainBlockContainer"], [data-testid="st
 [data-testid="stChatInput"] button {
     color: #10b981 !important;
     transform: scale(1.2) !important;
-    transition: all 0.15s ease !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease !important;
     margin: 0 !important;
     padding: 6px 8px !important;
 }
@@ -929,24 +921,40 @@ header,
 /* ==============================================================================
    TOÀN MÀN HÌNH (FULL WIDTH) & ĐẨY NỘI DUNG LÊN SÁT ĐỈNH (MINIMAL TOP GAP)
    ============================================================================== */
-/* 1. Toàn bộ view container chiếm 100% chiều rộng */
-.stApp,
+/* 1. Khóa khung ngoài (html, body, .stApp, stAppViewContainer) đúng 100vh và KHÔNG cuộn, chỉ để stMain cuộn */
+html, body, .stApp,
 [data-testid="stAppViewContainer"] {
     width: 100% !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    transition: none !important;
 }
 
-/* Chỉ áp dụng mở rộng toàn màn hình cho vùng nội dung chính (main), tuyệt đối không áp dụng lên stSidebar */
+/* Chỉ đặt scrollbar-gutter ở phần tử thực sự cuộn (stMain / stAppScrollToBottomContainer) để giữ chỗ cố định, không nhảy trái/phải */
 section.main,
 [data-testid="stMain"],
+[data-testid="stAppScrollToBottomContainer"],
 [data-testid="stAppViewContainer"] > section.main {
     flex: 1 1 0% !important;
+    min-width: 0 !important;
     width: auto !important;
     max-width: 100% !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
     margin: 0 !important;
     padding: 0 !important;
     padding-top: 0 !important;
     margin-top: 0 !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-gutter: stable !important;
+    overscroll-behavior: contain !important;
+    overflow-anchor: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
 }
 
 /* 2. Block container mở rộng full màn hình, đẩy nội dung lên sát đỉnh */
@@ -954,39 +962,134 @@ section.main,
 [data-testid="stMainBlockContainer"],
 [data-testid="block-container"] {
     width: 100% !important;
+    transition: none !important;
     max-width: 100% !important;
     padding-top: 0.25rem !important;
-    padding-bottom: 2rem !important;
+    padding-bottom: 3rem !important;
     padding-left: 1.5rem !important;
     padding-right: 1.5rem !important;
     margin-top: 0 !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
+    overflow-x: hidden !important;
+    overflow-anchor: none !important;
 }
 
-/* Giữ phần nội dung chính trong vùng còn lại khi sidebar mở; dùng toàn màn hình khi đóng. */
-[data-testid="stSidebar"][aria-expanded="true"] ~ [data-testid="stMain"] {
-    position: absolute !important;
-    top: 0 !important;
-    right: auto !important;
-    bottom: 0 !important;
-    left: 21rem !important;
-    width: calc(100% - 21rem) !important;
-    flex: none !important;
-    transition: left 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+/* Khi sidebar đóng, chừa khoảng trống bên trái cho nút mở lại sidebar trên desktop */
+@media (min-width: 769px) {
+    [data-testid="stAppViewContainer"]:has([data-testid="stSidebar"][aria-expanded="false"]) .block-container,
+    [data-testid="stAppViewContainer"]:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stMainBlockContainer"] {
+        padding-left: 3.4rem !important;
+    }
 }
 
-[data-testid="stSidebar"][aria-expanded="false"] ~ [data-testid="stMain"] {
-    position: absolute !important;
-    top: 0 !important;
-    right: auto !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    flex: none !important;
-    transition: left 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+/* Tablet / Split-screen (769px - 1024px): thu gọn nhẹ sidebar và cho phép columns tự xuống dòng */
+@media (min-width: 769px) and (max-width: 1024px) {
+    [data-testid="stSidebar"],
+    section[data-testid="stSidebar"] {
+        width: 17.5rem !important;
+        min-width: 17.5rem !important;
+        max-width: 17.5rem !important;
+        flex: 0 0 17.5rem !important;
+    }
+    [data-testid="stSidebar"][aria-expanded="false"],
+    section[data-testid="stSidebar"][aria-expanded="false"] {
+        margin-left: -17.5rem !important;
+        visibility: hidden !important;
+    }
+    .main .block-container,
+    [data-testid="stMainBlockContainer"],
+    [data-testid="block-container"] {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+    .stTabs [data-baseweb="tab"] {
+        padding: 6px 12px !important;
+        font-size: 12.5px !important;
+    }
+    [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: 0.6rem !important;
+    }
+    [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        min-width: 140px !important;
+        flex: 1 1 180px !important;
+    }
+}
+
+/* Mobile / Tablet dọc (<= 768px, khớp breakpoint Streamlit): Sidebar dạng overlay drawer */
+@media (max-width: 768px) {
+    [data-testid="stSidebar"],
+    section[data-testid="stSidebar"] {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        z-index: 999990 !important;
+        width: min(85vw, 20rem) !important;
+        min-width: min(85vw, 20rem) !important;
+        max-width: min(85vw, 20rem) !important;
+        margin-left: 0 !important;
+        box-shadow: 4px 0 24px rgba(15, 23, 42, 0.16) !important;
+        transition: transform 0.2s ease-out !important;
+    }
+    [data-testid="stSidebar"][aria-expanded="true"],
+    section[data-testid="stSidebar"][aria-expanded="true"] {
+        transform: translateX(0) !important;
+        visibility: visible !important;
+    }
+    [data-testid="stSidebar"][aria-expanded="false"],
+    section[data-testid="stSidebar"][aria-expanded="false"] {
+        transform: translateX(-100%) !important;
+        visibility: hidden !important;
+    }
+    .main .block-container,
+    [data-testid="stMainBlockContainer"],
+    [data-testid="block-container"] {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+    [data-testid="stAppViewContainer"]:has([data-testid="stSidebar"][aria-expanded="false"]) .block-container,
+    [data-testid="stAppViewContainer"]:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stMainBlockContainer"] {
+        padding-top: 2.8rem !important;
+    }
+    .stTabs [data-baseweb="tab"] {
+        padding: 6px 10px !important;
+        font-size: 12.5px !important;
+    }
+    [data-testid="stChatMessage"] {
+        min-width: 0 !important;
+        max-width: 92% !important;
+    }
+    .hero-banner {
+        padding: 16px 14px !important;
+    }
+    .hero-banner h1 {
+        font-size: 18px !important;
+    }
+    [data-testid="stBottomBlockContainer"] {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+    [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: 0.5rem !important;
+    }
+    [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        min-width: 120px !important;
+        flex: 1 1 140px !important;
+    }
+    [data-testid="stDialog"] [role="dialog"] {
+        max-width: 95vw !important;
+    }
+}
+
+/* Tôn trọng tùy chọn giảm chuyển động của hệ điều hành (Accessibility) */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+    }
 }
 
 /* 3. Đảm bảo khối dọc và phần tử đầu tiên không tạo khoảng cách thừa từ đỉnh */
@@ -1035,6 +1138,8 @@ st.components.v1.html(
     <script>
         (function() {
             try {
+                if (window.parent && window.parent.__titleLocked) return;
+                if (window.parent) window.parent.__titleLocked = true;
                 const pDoc = (window.parent && window.parent.document) ? window.parent.document : document;
                 const FIXED_TITLE = "🤖 AI Customer Support Agent (RAG)";
                 
@@ -1073,6 +1178,39 @@ st.components.v1.html(
                         }
                     });
                     observer.observe(titleEl, { childList: true, subtree: true, characterData: true });
+                }
+
+                // 4. Smart Auto-Scroll: chỉ quan sát stMain/stAppScrollToBottomContainer (không kích hoạt khi đóng/mở sidebar) và gom frame bằng rAF
+                if (window.parent) {
+                    const getScrollEl = () => pDoc.querySelector('[data-testid="stMain"], [data-testid="stAppScrollToBottomContainer"]');
+                    const mainEl = getScrollEl();
+                    if (mainEl && !mainEl.__smartScrollBound) {
+                        mainEl.__smartScrollBound = true;
+                        let lastMsgCount = mainEl.querySelectorAll('[data-testid="stChatMessage"]').length;
+                        let wasNearBottom = true;
+                        let rafPending = false;
+                        mainEl.addEventListener('scroll', () => {
+                            wasNearBottom = (mainEl.scrollHeight - mainEl.scrollTop - mainEl.clientHeight) < 140;
+                        }, { passive: true });
+                        const chatObserver = new MutationObserver(function() {
+                            if (rafPending) return;
+                            rafPending = true;
+                            window.parent.requestAnimationFrame(function() {
+                                rafPending = false;
+                                if (!mainEl.isConnected) return;
+                                const msgs = mainEl.querySelectorAll('[data-testid="stChatMessage"]');
+                                if (msgs.length > lastMsgCount) {
+                                    lastMsgCount = msgs.length;
+                                    if (wasNearBottom) {
+                                        mainEl.scrollTop = mainEl.scrollHeight;
+                                    }
+                                } else {
+                                    lastMsgCount = msgs.length;
+                                }
+                            });
+                        });
+                        chatObserver.observe(mainEl, { childList: true, subtree: true });
+                    }
                 }
             } catch(err) {}
         })();
@@ -1137,6 +1275,26 @@ def inject_clear_token_storage():
                     window.parent.document.cookie = expCookie;
                     if (window.parent.history && window.parent.location.search) {
                         window.parent.history.replaceState({}, document.title, window.parent.location.pathname);
+                    }
+                }
+                if (window.parent) {
+                    window.parent.__chatWsUrl = null;
+                    window.parent.__staffWsUrl = null;
+                    if (window.parent.__chatWsReconnectTimer) {
+                        clearTimeout(window.parent.__chatWsReconnectTimer);
+                        window.parent.__chatWsReconnectTimer = null;
+                    }
+                    if (window.parent.__staffWsReconnectTimer) {
+                        clearTimeout(window.parent.__staffWsReconnectTimer);
+                        window.parent.__staffWsReconnectTimer = null;
+                    }
+                    if (window.parent.__chatWs) {
+                        try { window.parent.__chatWs.close(); } catch (e) {}
+                        window.parent.__chatWs = null;
+                    }
+                    if (window.parent.__staffWs) {
+                        try { window.parent.__staffWs.close(); } catch (e) {}
+                        window.parent.__staffWs = null;
                     }
                 }
             } catch (e) {
@@ -1269,6 +1427,7 @@ def main():
     """Hàm điều hướng chính."""
     # Nếu vừa kích hoạt đăng xuất hoặc đang ở trạng thái đã đăng xuất
     if st.session_state.get("logged_out"):
+        st.session_state.pop("_synced_auth_token", None)
         inject_clear_token_storage()
         api_client.clear_token()
         render_auth_forms()
@@ -1338,8 +1497,10 @@ def main():
         render_auth_forms()
         return
 
-    # Luôn duy trì đồng bộ localStorage khi người dùng đang đăng nhập
-    inject_token_storage(auth_token)
+    # Chỉ đồng bộ token xuống localStorage/Cookie khi token thay đổi (tránh tạo iframe mỗi rerun)
+    if st.session_state.get("_synced_auth_token") != auth_token:
+        inject_token_storage(auth_token)
+        st.session_state["_synced_auth_token"] = auth_token
 
     # Khi đã đăng nhập, hiển thị thanh điều hướng bên Sidebar với thiết kế thẻ người dùng đẹp mắt
     user_role = current_user.get("role", "CUSTOMER")

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.chunking.text_chunker import TextChunker
 from app.ai.loaders.data_loader import DataLoader
 from app.ai.loaders.web_scraper import WebScraper
-from app.ai.vectorstore.faiss_store import FAISSVectorStore
+from app.ai.vectorstore.faiss_store import get_shared_faiss_store
 from app.core.config import get_settings
 from app.core.exceptions import (
     ConflictException,
@@ -225,9 +225,9 @@ class DocumentService:
                 await chunk_repo.delete_by_document(doc.id)
                 await chunk_repo.create_batch(db_chunks)
 
-                # 6. Lập chỉ mục Vector trong FAISS
+                # 6. Lập chỉ mục Vector trong FAISS (dùng shared store để đồng bộ ngay trên RAM)
                 try:
-                    vector_store = FAISSVectorStore()
+                    vector_store = get_shared_faiss_store()
                     vector_store.add_documents(documents=lc_documents, ids=vector_ids)
                 except Exception as faiss_err:
                     logger.warning(
@@ -270,7 +270,7 @@ class DocumentService:
         if chunks:
             vector_ids = [c.faiss_vector_id for c in chunks if c.faiss_vector_id]
             try:
-                vector_store = FAISSVectorStore()
+                vector_store = get_shared_faiss_store()
                 vector_store.delete_documents(vector_ids)
             except Exception as e:
                 logger.warning(f"Lỗi khi xóa vector FAISS của document {document_id}: {e}")
