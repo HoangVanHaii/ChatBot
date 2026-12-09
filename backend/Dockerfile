@@ -27,6 +27,7 @@ COPY alembic.ini .
 COPY alembic/ ./alembic/
 COPY app/ ./app/
 COPY scripts/ ./scripts/
+COPY tests/ ./tests/
 
 # Tạo thư mục lưu trữ cục bộ cho FAISS vector store
 RUN mkdir -p /app/storage/faiss

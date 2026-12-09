@@ -360,6 +360,14 @@ class APIClient:
             params=params,
         )
 
+    def get_ticket(self, ticket_id: str) -> Dict[str, Any]:
+        """Lấy chi tiết một ticket hỗ trợ theo ID."""
+        return self._request(
+            method="GET",
+            path=f"/support/tickets/{ticket_id}",
+            timeout=10.0,
+        )
+
     def create_manual_ticket(self, conversation_id: str, subject: str, description: str) -> Dict[str, Any]:
         """Khách hàng chủ động tạo ticket yêu cầu gặp nhân viên."""
         return self._request(

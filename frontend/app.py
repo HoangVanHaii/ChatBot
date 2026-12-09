@@ -541,10 +541,9 @@ div[data-testid="stElementContainer"]:has(.conv-inactive-marker) + div[data-test
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    outline: none !important;
     border-radius: 8px !important;
-    padding: 7px 8px !important;
-    min-height: unset !important;
+    padding: 8px 10px !important;
+    min-height: 36px !important;
     height: auto !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -555,8 +554,14 @@ div[data-testid="stElementContainer"]:has(.conv-inactive-marker) + div[data-test
     text-align: left !important;
     overflow: hidden !important;
     overflow-x: hidden !important;
-    margin-bottom: 2px !important;
+    margin-bottom: 3px !important;
     transition: color 0.15s ease, background-color 0.15s ease !important;
+}
+
+/* Chuẩn Accessibility (:focus-visible): Hiển thị viền rõ nét khi điều hướng bằng bàn phím */
+:where(button, a:any-link, [role="tab"]):focus-visible {
+    outline: 2.5px solid #2563eb !important;
+    outline-offset: 2px !important;
 }
 
 div[data-testid="stElementContainer"]:has(.conv-active-marker) + div[data-testid="stElementContainer"] button [data-testid="stMarkdownContainer"],
@@ -585,12 +590,12 @@ div[data-testid="stElementContainer"]:has(.conv-inactive-marker) + div[data-test
     max-width: 100% !important;
 }
 
-/* Item cuộc hội thoại đang được chọn (ACTIVE / SELECTED) - Dạng text nổi bật, chữ xanh, font đậm, KHÔNG ô chứa */
+/* Item cuộc hội thoại đang được chọn (ACTIVE / SELECTED) - Nổi bật với nền xanh nhạt & viền trái tinh tế */
 div[data-testid="stElementContainer"]:has(.conv-active-marker) + div[data-testid="stElementContainer"] button,
 div[data-testid="stElementContainer"]:has(.conv-active-marker) + div[data-testid="stElementContainer"] button:disabled {
-    background: transparent !important;
-    background-color: transparent !important;
-    border: none !important;
+    background: #eff6ff !important;
+    background-color: #eff6ff !important;
+    border-left: 3px solid #2563eb !important;
     box-shadow: none !important;
     opacity: 1 !important;
     cursor: default !important;
@@ -696,15 +701,21 @@ button[kind="secondary"]:hover {
     transform: translateY(-1px) !important;
 }
 
-/* Tabs Styling */
+/* Tabs Styling: Giữ trên 1 hàng cuộn mượt (không gãy dòng) & gạch chân rõ nét cho tab đang chọn */
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background: #f1f5f9;
     padding: 6px;
     border-radius: 12px;
     justify-content: center !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    scroll-snap-type: inline proximity;
     max-width: 100% !important;
+}
+.stTabs [data-baseweb="tab-list"]::-webkit-scrollbar {
+    display: none;
 }
 
 /* Căn giữa bộ lọc radio horizontal */
@@ -712,16 +723,20 @@ div[data-testid="stRadio"] > div[role="radiogroup"] {
     justify-content: center !important;
 }
 .stTabs [data-baseweb="tab"] {
+    flex: 0 0 auto !important;
+    scroll-snap-align: start;
     border-radius: 8px;
     padding: 8px 16px;
     font-weight: 600;
     font-size: 13.5px;
     color: #475569;
+    border-bottom: 2.5px solid transparent !important;
 }
 .stTabs [aria-selected="true"] {
     background: #ffffff !important;
-    color: #0f172a !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    color: #1d4ed8 !important;
+    border-bottom: 2.5px solid #2563eb !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 /* ==============================================================================
@@ -1141,6 +1156,9 @@ st.components.v1.html(
                 if (window.parent && window.parent.__titleLocked) return;
                 if (window.parent) window.parent.__titleLocked = true;
                 const pDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+                if (pDoc && pDoc.documentElement && pDoc.documentElement.lang !== "vi") {
+                    pDoc.documentElement.lang = "vi";
+                }
                 const FIXED_TITLE = "🤖 AI Customer Support Agent (RAG)";
                 
                 // 1. Khóa tiêu đề hiển thị cố định ngay lập tức
@@ -1375,21 +1393,18 @@ def render_auth_forms():
                     else:
                         st.warning("⚠️ Vui lòng điền đầy đủ thông tin đăng ký.")
 
-        # THẺ TÀI KHOẢN MẪU ĐỂ TEST NHANH (1-CLICK DEMO LOGIN)
-        st.markdown("<br>", unsafe_allow_html=True)
-        with st.expander("🎯 Đăng Nhập Nhanh Tài Khoản Mẫu (1-Click Login)", expanded=False):
+        # THẺ TÀI KHOẢN MẪU ĐỂ TEST NHANH (1-CLICK DEMO LOGIN - MỞ SẴN ĐỂ DEMO MƯỢT MÀ)
+        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+        with st.expander("🎯 Đăng Nhập Nhanh Tài Khoản Mẫu (1-Click Demo Login)", expanded=True):
             st.markdown(
-                """
-                | Vai trò | Email đăng nhập | Mật khẩu |
-                | :--- | :--- | :--- |
-                | **🔴 Quản trị viên (Admin)** | `admin@example.com` | `Admin@123456` |
-                | **🟡 Nhân viên CSKH (Staff)** | `staff@example.com` | `Staff@123456` |
-                | **🟢 Khách hàng (Customer)** | `customer@example.com` | `Customer@123456` |
-                """
+                "<div style='font-size: 12.5px; color: #475569; margin-bottom: 10px;'>"
+                "Nhấn chọn vai trò bên dưới để vào thẳng hệ thống ngay lập tức (không cần gõ mật khẩu):"
+                "</div>",
+                unsafe_allow_html=True,
             )
             col_d1, col_d2, col_d3 = st.columns(3)
             with col_d1:
-                if st.button("👑 Vào Admin", key="quick_admin_login", use_container_width=True):
+                if st.button("👑 Vào Admin", key="quick_admin_login", use_container_width=True, help="admin@example.com / Admin@123456"):
                     try:
                         token_res = api_client.login(email="admin@example.com", password="Admin@123456")
                         st.session_state["auth_token"] = token_res["access_token"]
@@ -1400,7 +1415,7 @@ def render_auth_forms():
                     except Exception as e:
                         st.error(str(e))
             with col_d2:
-                if st.button("👨‍💼 Vào CSKH", key="quick_staff_login", use_container_width=True):
+                if st.button("👨‍💼 Vào CSKH", key="quick_staff_login", use_container_width=True, help="staff@example.com / Staff@123456"):
                     try:
                         token_res = api_client.login(email="staff@example.com", password="Staff@123456")
                         st.session_state["auth_token"] = token_res["access_token"]
@@ -1411,7 +1426,7 @@ def render_auth_forms():
                     except Exception as e:
                         st.error(str(e))
             with col_d3:
-                if st.button("🛍️ Vào Khách", key="quick_customer_login", use_container_width=True):
+                if st.button("🛍️ Vào Khách", key="quick_customer_login", use_container_width=True, help="customer@example.com / Customer@123456"):
                     try:
                         token_res = api_client.login(email="customer@example.com", password="Customer@123456")
                         st.session_state["auth_token"] = token_res["access_token"]
@@ -1421,6 +1436,14 @@ def render_auth_forms():
                         st.rerun()
                     except Exception as e:
                         st.error(str(e))
+            st.markdown(
+                """
+                <div style="font-size: 11.5px; color: #64748b; margin-top: 8px; background: #f8fafc; padding: 8px 12px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <b>Tài khoản mặc định:</b> <code>admin@example.com</code> (Admin@123456) • <code>staff@example.com</code> (Staff@123456) • <code>customer@example.com</code> (Customer@123456)
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 
 def main():
@@ -1565,14 +1588,38 @@ def main():
             st.caption("Vai trò: **🟢 Khách Hàng (CUSTOMER)**")
         st.caption(f"Email: `{current_user.get('email')}`")
 
-        # Chỉ kẻ đường phân cách nếu là CUSTOMER (do khách hàng có danh sách hội thoại bên dưới)
-        # Đối với ADMIN và SUPPORT_STAFF, không kẻ ở đây để tránh bị lặp 2 đường kẻ gạch trước nút Đăng Xuất
-        if user_role == "CUSTOMER":
+        # BỘ CHUYỂN GIAO DIỆN NHANH DÀNH RIÊNG CHO ADMIN (ADMIN DEMO SWITCHER)
+        admin_view_mode = "⚙️ Quản Trị Hệ Thống"
+        if user_role == "ADMIN":
+            st.divider()
+            st.markdown(
+                "<div style='font-size: 11.5px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px;'>🎛️ Chuyển Giao Diện Nhanh</div>",
+                unsafe_allow_html=True,
+            )
+            admin_view_mode = st.selectbox(
+                "Chọn phân hệ hiển thị",
+                options=[
+                    "⚙️ Quản Trị Hệ Thống",
+                    "💬 Giao Diện Chat Khách",
+                    "👨‍💼 Bàn Làm Việc CSKH",
+                ],
+                index=0,
+                key="admin_demo_view_switcher",
+                label_visibility="collapsed",
+            )
+            if admin_view_mode == "💬 Giao Diện Chat Khách":
+                st.divider()
+        elif user_role == "CUSTOMER":
             st.divider()
 
-    # Điều hướng chuẩn xác 100% theo đúng Role (Strict RBAC Routing)
+    # Điều hướng chuẩn xác theo Role + hỗ trợ Admin Demo Switcher đúng kịch bản README
     if user_role == "ADMIN":
-        render_admin_dashboard(api=api_client, current_user=current_user)
+        if admin_view_mode == "💬 Giao Diện Chat Khách":
+            render_customer_chat(api=api_client, current_user=current_user)
+        elif admin_view_mode == "👨‍💼 Bàn Làm Việc CSKH":
+            render_support_dashboard(api=api_client, current_user=current_user)
+        else:
+            render_admin_dashboard(api=api_client, current_user=current_user)
     elif user_role == "SUPPORT_STAFF":
         render_support_dashboard(api=api_client, current_user=current_user)
     else:

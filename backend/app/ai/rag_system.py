@@ -37,12 +37,15 @@ CONVERSATIONAL_INTENTS = {
         "patterns": [
             r"^(bạn|em|mày|cậu)\s+(là\s+ai|tên\s+gì|làm\s+được\s+gì|tên\s+là\s+gì)[\s!\.\?~]*$",
             r"^who\s+are\s+you[\s!\.\?~]*$",
-            r"^(bạn|em)\s+có\s+thể\s+(làm\s+gì|giúp\s+gì|hỗ\s+trợ\s+gì)[\s!\.\?~]*$",
-            r"^giới\s+thiệu\s+(về\s+)?(bản\s+thân|bạn|em)[\s!\.\?~]*$",
+            r"^(bạn|em)\s+có\s+thể\s+(làm\s+gì|giúp\s+gì|hỗ\s+trợ\s+gì)(\s+.*)?$",
+            r"^(bạn|em)\s+(giúp|hỗ\s+trợ|tư\s+vấn)(\s+gì)?(\s+được)?(\s+gì)?(\s+cho\s+(tui|tôi|mình|anh|chị|em))?(\s+vậy|\s+ạ)?[\s!\.\?~]*$",
+            r"^giới\s+thiệu\s+(về\s+)?(bản\s+thân|bạn|em|techmart|shop|cửa\s+hàng)[\s!\.\?~]*$",
+            r"^((shop|cửa\s+hàng|bên\s+mình|bên\s+bạn|công\s+ty|techmart)\s+)?(bán|kinh\s+doanh)\s+(gì|những\s+gì|mặt\s+hàng\s+gì|sản\s+phẩm\s+gì)(\s+vậy|\s+thế|\s+đó|\s+ạ)?[\s!\.\?~]*$",
         ],
         "response": (
-            "Dạ, em là Trợ lý AI Hỗ trợ Khách hàng tự động của TechMart. "
-            "Em có thể giải đáp các thắc mắc về chính sách bảo hành đổi trả trong 30 ngày, "
+            "Dạ, TechMart chuyên cung cấp các sản phẩm thiết bị công nghệ và điện tử chính hãng. "
+            "Em là Trợ lý AI Hỗ trợ Khách hàng tự động của TechMart — "
+            "em có thể giải đáp các thắc mắc về chính sách bảo hành đổi trả trong 30 ngày, "
             "hướng dẫn mua trả góp 0% qua thẻ tín dụng hoặc công ty tài chính, thông tin phí & "
             "thời gian giao hàng hỏa tốc, cũng như chính sách ưu đãi thành viên TechMember. "
             "Anh/Chị cần em hỗ trợ nội dung nào ạ?"

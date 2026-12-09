@@ -18,6 +18,26 @@ class TicketRepository(BaseRepository[SupportTicket]):
     def __init__(self, session: AsyncSession):
         super().__init__(SupportTicket, session)
 
+    async def get_by_id(self, id: uuid.UUID) -> Optional[SupportTicket]:
+        """Lấy chi tiết Ticket kèm thông tin Customer và Assigned Staff."""
+        stmt = (
+            select(SupportTicket)
+            .options(
+                selectinload(SupportTicket.customer),
+                selectinload(SupportTicket.assigned_staff),
+            )
+            .where(SupportTicket.id == id)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalars().first()
+
+    async def create(self, instance: SupportTicket) -> SupportTicket:
+        """Tạo mới Ticket và nạp sẵn quan hệ customer/assigned_staff."""
+        self.session.add(instance)
+        await self.session.flush()
+        loaded = await self.get_by_id(instance.id)
+        return loaded or instance
+
     async def get_active_ticket_by_conversation(
         self, conversation_id: uuid.UUID
     ) -> Optional[SupportTicket]:
@@ -67,7 +87,7 @@ class TicketRepository(BaseRepository[SupportTicket]):
             ticket.status = TicketStatus.IN_PROGRESS
         await self.session.flush()
         await self.session.refresh(ticket)
-        return ticket
+        return await self.get_by_id(ticket.id) or ticket
 
     async def update_ticket_status(
         self, ticket_id: uuid.UUID, status: TicketStatus
@@ -81,5 +101,5 @@ class TicketRepository(BaseRepository[SupportTicket]):
             ticket.resolved_at = datetime.now(timezone.utc)
         await self.session.flush()
         await self.session.refresh(ticket)
-        return ticket
+        return await self.get_by_id(ticket.id) or ticket
 

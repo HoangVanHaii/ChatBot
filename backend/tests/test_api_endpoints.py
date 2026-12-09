@@ -19,8 +19,11 @@ def test_analytics_calculation_formulas():
         {"sender_type": SenderType.AI, "is_fallback": False},
     ]
     df = pd.DataFrame(data)
+    df["sender_type"] = df["sender_type"].apply(
+        lambda x: x.value if hasattr(x, "value") else str(x)
+    )
 
-    df_ai = df[df["sender_type"] == SenderType.AI]
+    df_ai = df[df["sender_type"] == SenderType.AI.value]
     total_ai = len(df_ai)
     fallback_count = int(df_ai["is_fallback"].sum())
     success_count = total_ai - fallback_count

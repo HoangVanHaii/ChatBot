@@ -5,10 +5,13 @@ review chat history, and seamlessly transition into 1-1 Live Chat with CSKH Staf
 Includes Shopee-style 5-minute inactivity countdown and instant handback to Bot AI.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import html as html_lib
 from typing import Any, Dict, List, Optional
 import streamlit as st
 from services.api_client import APIClient
+
+VN_TZ = timezone(timedelta(hours=7))
 
 
 def calculate_inactivity_countdown(messages):
@@ -52,6 +55,79 @@ def _set_injected_prompt(prompt_text: str) -> None:
     st.session_state["injected_prompt"] = prompt_text
 
 
+def _render_sources_box(sources: List[Dict[str, Any]], expanded: bool = True) -> None:
+    """Hiển thị hộp nguồn tài liệu trích dẫn RAG trực quan kèm thanh độ khớp."""
+    if not sources:
+        return
+    with st.expander(f"📚 Nguồn tài liệu tham khảo ({len(sources)} đoạn trích dẫn xác thực)", expanded=expanded):
+        for idx, s in enumerate(sources, 1):
+            score_pct = float(s.get("similarity_score", 0)) * 100
+            badge_bg = "#dcfce7" if score_pct >= 70 else "#dbeafe"
+            badge_fg = "#166534" if score_pct >= 70 else "#1e40af"
+            safe_fname = html_lib.escape(str(s.get("filename") or "Tài liệu"))
+            safe_excerpt = html_lib.escape(str(s.get("content_excerpt") or ""))
+            chunk_idx = s.get("chunk_index", 0)
+            st.markdown(
+                f"""
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3.5px solid #2563eb; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px;">
+                        <span style="font-size: 13px; font-weight: 700; color: #0f172a;">{idx}. 📄 {safe_fname} <span style="font-weight: 500; color: #64748b;">(Đoạn #{chunk_idx})</span></span>
+                        <span style="background: {badge_bg}; color: {badge_fg}; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 12px;">Độ khớp: {score_pct:.1f}%</span>
+                    </div>
+                    <div style="font-size: 12.5px; color: #475569; font-style: italic; line-height: 1.45;">“{safe_excerpt}”</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+
+def _render_welcome_starter_grid(key_prefix: str = "welcome") -> None:
+    """Hiển thị màn hình chào mừng hiện đại kèm 4 chủ đề hỏi nhanh bám sát kho tri thức."""
+    st.markdown(
+        """
+        <div style="background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%); border: 1px solid #dbeafe; border-radius: 16px; padding: 22px 24px; margin: 6px 0 14px 0; text-align: center;">
+            <div style="font-size: 28px; margin-bottom: 6px;">👋</div>
+            <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0f172a;">Xin chào! Em có thể hỗ trợ gì cho Anh/Chị hôm nay?</h3>
+            <p style="margin: 6px auto 0 auto; max-width: 600px; font-size: 13px; color: #475569; line-height: 1.5;">
+                Chọn nhanh một chủ đề phổ biến bên dưới hoặc nhập trực tiếp câu hỏi ở khung chat để nhận câu trả lời tức thì kèm trích dẫn tài liệu chính thức từ TechMart.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    w_col1, w_col2 = st.columns(2)
+    with w_col1:
+        st.button(
+            "📦 Chính sách đổi trả & hoàn tiền trong 30 ngày?",
+            key=f"{key_prefix}_card_1",
+            use_container_width=True,
+            on_click=_set_injected_prompt,
+            args=("Chính sách đổi trả hàng và hoàn tiền tại TechMart quy định như thế nào?",),
+        )
+        st.button(
+            "💳 Hướng dẫn mua trả góp 0% cần giấy tờ gì?",
+            key=f"{key_prefix}_card_3",
+            use_container_width=True,
+            on_click=_set_injected_prompt,
+            args=("Hướng dẫn mua trả góp 0% tại TechMart cần điều kiện và giấy tờ gì?",),
+        )
+    with w_col2:
+        st.button(
+            "🚚 Thời gian giao hàng hỏa tốc & biểu phí vận chuyển?",
+            key=f"{key_prefix}_card_2",
+            use_container_width=True,
+            on_click=_set_injected_prompt,
+            args=("Thời gian giao hàng hỏa tốc và chi phí vận chuyển của TechMart ra sao?",),
+        )
+        st.button(
+            "💎 Quyền lợi hạng thẻ thành viên TechMember?",
+            key=f"{key_prefix}_card_4",
+            use_container_width=True,
+            on_click=_set_injected_prompt,
+            args=("Quyền lợi các hạng thẻ thành viên TechMember gồm những ưu đãi gì?",),
+        )
+
+
 def _render_messages_body(
     api: APIClient,
     active_conv_id: str,
@@ -61,7 +137,7 @@ def _render_messages_body(
     """Hiển thị tối đa 20 tin nhắn gần nhất kèm nút Xem thêm (không xóa dữ liệu)."""
     if not active_conv_id:
         if not hide_empty_hint:
-            st.info("💡 Hãy gửi câu hỏi đầu tiên để bắt đầu cuộc trò chuyện.")
+            _render_welcome_starter_grid("empty_no_conv")
         return
 
     if messages is None:
@@ -73,7 +149,7 @@ def _render_messages_body(
 
     if not messages:
         if not hide_empty_hint:
-            st.info("💬 Cuộc hội thoại chưa có tin nhắn nào. Hãy gửi câu hỏi cho AI ở khung bên dưới!")
+            _render_welcome_starter_grid(f"empty_{active_conv_id}")
         return
 
     limit_key = f"msg_limit_{active_conv_id}"
@@ -92,10 +168,17 @@ def _render_messages_body(
     else:
         visible_messages = messages
 
-    for msg in visible_messages:
+    last_ai_idx = -1
+    for i, m in enumerate(visible_messages):
+        if m.get("sender_type") == "AI" and not m.get("is_fallback", False):
+            last_ai_idx = i
+    saved_sources = st.session_state.get(f"conv_last_sources_{active_conv_id}", [])
+
+    for idx_m, msg in enumerate(visible_messages):
         sender = msg.get("sender_type")
         text = msg.get("message", "")
         is_fallback = msg.get("is_fallback", False)
+        time_str = format_conv_time(msg.get("created_at") or "")
 
         if sender == "CUSTOMER":
             with st.chat_message("user"):
@@ -108,15 +191,19 @@ def _render_messages_body(
                         "⚠️ Hệ thống chưa tìm thấy thông tin phù hợp trong tài liệu. "
                         "Yêu cầu của bạn đã được chuyển đến nhân viên chăm sóc khách hàng (CSKH)."
                     )
+                elif idx_m == last_ai_idx and saved_sources:
+                    _render_sources_box(saved_sources, expanded=False)
         elif sender == "STAFF":
             with st.chat_message("assistant", avatar="👨‍💼"):
+                safe_staff_txt = html_lib.escape(text).replace("\n", "<br>")
+                time_pill = f'<span style="font-size: 11px; color: #64748b; margin-left: 6px;">{time_str}</span>' if time_str else ""
                 st.markdown(
                     f"""
                     <div>
                         <span style="font-size: 11px; font-weight: 700; color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 12px; text-transform: uppercase; display: inline-block; margin-bottom: 4px;">
                             👨‍💼 Nhân viên CSKH Trực Tiếp
-                        </span>
-                        <div style="color: #14532d; font-size: 14.5px; line-height: 1.5;">{text}</div>
+                        </span>{time_pill}
+                        <div style="color: #14532d; font-size: 14.5px; line-height: 1.5;">{safe_staff_txt}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -130,17 +217,20 @@ def render_live_messages(api: APIClient, active_conv_id: str):
 
 
 def format_conv_time(iso_str: str) -> str:
-    """Format ISO timestamp thành chuỗi hiển thị gọn gàng (VD: 14:30 hoặc 14/11)."""
+    """Format ISO timestamp sang giờ Việt Nam (UTC+7) gọn gàng (VD: 19:30 hoặc 14/11)."""
     if not iso_str:
         return ""
     try:
         if iso_str.endswith("Z"):
             iso_str = iso_str[:-1] + "+00:00"
         dt = datetime.fromisoformat(iso_str)
-        now = datetime.now(timezone.utc)
-        if dt.date() == now.date():
-            return dt.strftime("%H:%M")
-        return dt.strftime("%d/%m")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt_vn = dt.astimezone(VN_TZ)
+        now_vn = datetime.now(VN_TZ)
+        if dt_vn.date() == now_vn.date():
+            return dt_vn.strftime("%H:%M")
+        return dt_vn.strftime("%d/%m")
     except Exception:
         return ""
 
@@ -172,7 +262,7 @@ def render_customer_chat(api: APIClient, current_user: dict):
             f"""
             <div class="conv-history-header">
                 <div class="conv-history-title">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #2563EB;">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #2563EB;">
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     </svg>
                     <span>LỊCH SỬ TRÒ CHUYỆN</span>
@@ -325,15 +415,25 @@ def render_customer_chat(api: APIClient, current_user: dict):
                     st.error(f"❌ {exc}")
 
     elif active_ticket and active_ticket.get("status") == "WAITING":
-        st.markdown(
-            """
-            <div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 12px; padding: 12px 18px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1);">
-                <div style="font-weight: 700; color: #92400e; font-size: 14px;">⏳ Đang chờ nhân viên CSKH tiếp nhận...</div>
-                <div style="font-size: 12.5px; color: #b45309; margin-top: 3px;">Yêu cầu của bạn đã được chuyển đến hàng chờ ưu tiên. Nhân viên sẽ tham gia đoạn chat ngay bây giờ!</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        wait_col, cancel_col = st.columns([3.2, 1.3])
+        with wait_col:
+            st.markdown(
+                """
+                <div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 12px; padding: 12px 18px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1);">
+                    <div style="font-weight: 700; color: #92400e; font-size: 14px;">⏳ Đang chờ nhân viên CSKH tiếp nhận...</div>
+                    <div style="font-size: 12.5px; color: #b45309; margin-top: 3px;">Yêu cầu của bạn đã được chuyển đến hàng chờ ưu tiên. Nhân viên sẽ tham gia đoạn chat ngay bây giờ!</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with cancel_col:
+            if st.button("🤖 Quay lại Bot AI", type="secondary", use_container_width=True, help="Hủy chờ nhân viên và tiếp tục hỏi đáp với Trợ lý AI"):
+                try:
+                    api.update_ticket_status(active_ticket["id"], "RESOLVED")
+                    st.success("✅ Đã chuyển cuộc trò chuyện quay lại cho Trợ lý AI!")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"❌ {exc}")
     else:
         # Chế độ bình thường (Chat với Bot AI)
         col_info, col_btn_reload, col_btn_cskh = st.columns([3, 1, 1.4])
@@ -529,10 +629,14 @@ def render_customer_chat(api: APIClient, current_user: dict):
         with st.chat_message("user"):
             st.markdown(user_text)
 
-        # Kiểm tra xem cuộc hội thoại hiện tại có đang được Nhân viên CSKH phụ trách không
-        is_live_staff = bool(active_ticket and active_ticket.get("status") == "IN_PROGRESS")
+        # Kiểm tra xem cuộc hội thoại hiện tại có đang chờ hoặc đang được Nhân viên CSKH phụ trách không
+        curr_conv_status = next(
+            (c.get("status") for c in conversations if str(c.get("id")) == str(active_conv_id)),
+            "ACTIVE",
+        )
+        is_live_or_waiting_staff = is_handoff_active or curr_conv_status in ["WAITING", "IN_PROGRESS"]
 
-        if is_live_staff:
+        if is_live_or_waiting_staff:
             try:
                 api.send_chat(message=user_text, conversation_id=active_conv_id)
                 st.rerun()
@@ -551,8 +655,13 @@ def render_customer_chat(api: APIClient, current_user: dict):
                         )
                     )
 
-                    if not active_conv_id and stream_meta.get("conversation_id"):
-                        st.session_state["active_conv_id"] = stream_meta["conversation_id"]
+                    resolved_conv_id = active_conv_id or stream_meta.get("conversation_id")
+                    sources = stream_meta.get("sources", [])
+                    if resolved_conv_id and sources:
+                        st.session_state[f"conv_last_sources_{resolved_conv_id}"] = sources
+
+                    if not active_conv_id and resolved_conv_id:
+                        st.session_state["active_conv_id"] = resolved_conv_id
                         st.rerun()
 
                     if stream_meta.get("is_fallback"):
@@ -560,17 +669,10 @@ def render_customer_chat(api: APIClient, current_user: dict):
                             "⚠️ Hệ thống chưa tìm thấy thông tin phù hợp trong tài liệu. "
                             "Yêu cầu của bạn đã được chuyển đến nhân viên chăm sóc khách hàng (CSKH)."
                         )
+                        st.rerun()
 
-                    sources = stream_meta.get("sources", [])
                     if sources:
-                        with st.expander("📚 Nguồn tài liệu tham khảo"):
-                            for idx, s in enumerate(sources, 1):
-                                score_pct = s.get('similarity_score', 0) * 100
-                                st.markdown(
-                                    f"**{idx}. 📄 `{s.get('filename')}`** "
-                                    f"— Đoạn #{s.get('chunk_index')} | Độ tương đồng: **{score_pct:.1f}%**"
-                                )
-                                st.caption(f"_{s.get('content_excerpt')}_")
+                        _render_sources_box(sources, expanded=True)
 
                 except Exception as exc:
                     st.error(f"❌ Không thể xử lý câu hỏi: {exc}")

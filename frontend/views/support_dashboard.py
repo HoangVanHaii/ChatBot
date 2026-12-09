@@ -5,9 +5,26 @@ claim tickets to join customer conversations directly (Shopee style), and end se
 to automatically return control back to the AI Bot with a 5-minute inactivity timeout.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import html as html_lib
 import streamlit as st
 from services.api_client import APIClient
+
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def _format_ticket_time_vn(iso_str: str) -> str:
+    """Định dạng thời gian tạo ticket theo múi giờ Việt Nam (UTC+7)."""
+    if not iso_str:
+        return ""
+    try:
+        clean_iso = str(iso_str).replace("Z", "+00:00")
+        dt = datetime.fromisoformat(clean_iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(VN_TZ).strftime("%H:%M • %d/%m/%Y")
+    except Exception:
+        return str(iso_str)[:16].replace("T", " ")
 
 
 # Từ điển chuyển đổi trạng thái hiển thị thân thiện
@@ -87,14 +104,30 @@ def render_live_support_workspace(api: APIClient):
 
     st.divider()
 
-    api_filter = STATUS_MAP.get(status_filter_label)
-
-    # 2. TẢI DANH SÁCH TICKETS
+    # 2. TẢI TOÀN BỘ TICKETS MỘT LẦN ĐỂ THỐNG KÊ HÀNG ĐỢI & LỌC TỨC THÌ
     try:
-        tickets = api.list_tickets(status=api_filter)
+        all_tickets = api.list_tickets(status=None)
     except Exception as exc:
         st.error(f"Lỗi tải danh sách yêu cầu: {exc}")
-        tickets = []
+        all_tickets = []
+
+    wait_cnt = sum(1 for t in all_tickets if t.get("status") == "WAITING")
+    prog_cnt = sum(1 for t in all_tickets if t.get("status") == "IN_PROGRESS")
+    done_cnt = sum(1 for t in all_tickets if t.get("status") == "RESOLVED")
+
+    st.markdown(
+        f"""
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; justify-content: center;">
+            <span style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 12.5px; font-weight: 700; padding: 5px 14px; border-radius: 20px;">🔴 Chờ tiếp nhận: {wait_cnt}</span>
+            <span style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12.5px; font-weight: 700; padding: 5px 14px; border-radius: 20px;">🟡 Đang xử lý: {prog_cnt}</span>
+            <span style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 12.5px; font-weight: 700; padding: 5px 14px; border-radius: 20px;">🟢 Đã giải quyết: {done_cnt}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    api_filter = STATUS_MAP.get(status_filter_label)
+    tickets = [t for t in all_tickets if t.get("status") == api_filter] if api_filter else all_tickets
 
     # BỐ CỤC PHÂN VÙNG 2 CỘT RÕ RÀNG: DANH SÁCH YÊU CẦU (30%) VÀ BÀN LÀM VIỆC RỘNG RÃI (70%)
     col_list, col_detail = st.columns([1.0, 2.4], gap="large")
@@ -121,8 +154,7 @@ def render_live_support_workspace(api: APIClient):
                 subj = t.get("subject", "Yêu cầu hỗ trợ")
                 stt = t.get("status")
                 cust_name = t.get("customer_name") or "Khách hàng"
-                created_at_raw = t.get("created_at", "")
-                created_str = created_at_raw[:16].replace("T", " ") if created_at_raw else ""
+                created_str = _format_ticket_time_vn(t.get("created_at", ""))
 
                 icon = "🔴" if stt == "WAITING" else ("🟡" if stt == "IN_PROGRESS" else "🟢")
                 is_selected = (st.session_state.get("selected_ticket_id") == t_id)
@@ -203,21 +235,31 @@ def render_live_support_workspace(api: APIClient):
         stt_label_vi = STATUS_LABELS_VI.get(curr_stt, curr_stt)
         stt_badge_color = "#ef4444" if curr_stt == "WAITING" else ("#f59e0b" if curr_stt == "IN_PROGRESS" else "#10b981")
 
-        # 1. THẺ TIÊU ĐỀ CUỘC TRÒ CHUYỆN
+        # 1. THẺ TIÊU ĐỀ CUỘC TRÒ CHUYỆN & NGỮ CẢNH CHUYỂN TIẾP TỪ AI
+        safe_subj = html_lib.escape(str(curr_ticket.get("subject") or "Yêu cầu hỗ trợ"))
+        safe_cust = html_lib.escape(str(curr_ticket.get("customer_name") or "Khách hàng"))
+        safe_desc = html_lib.escape(str(curr_ticket.get("description") or ""))
+        created_detail_vn = _format_ticket_time_vn(curr_ticket.get("created_at", ""))
+        desc_html = (
+            f'<div style="margin-top: 10px; background: #f8fafc; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; color: #334155;"><b>📌 Ngữ cảnh chuyển tiếp:</b> {safe_desc}</div>'
+            if safe_desc
+            else ""
+        )
         st.markdown(
             f"""
             <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 22px; margin-bottom: 12px; box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.04);">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
                     <div>
-                        <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0f172a;">💬 {curr_ticket.get('subject')}</h3>
+                        <h3 style="margin: 0; font-size: 17px; font-weight: 800; color: #0f172a;">💬 {safe_subj}</h3>
                         <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
-                            Khách hàng: <b>{curr_ticket.get('customer_name', 'Khách hàng')}</b>
+                            👤 Khách hàng: <b style="color: #0f172a;">{safe_cust}</b> • 🕒 Tiếp nhận lúc: <code>{created_detail_vn}</code>
                         </div>
                     </div>
-                    <span style="background: {stt_badge_color}; color: white; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.1);">
+                    <span style="background: {stt_badge_color}; color: white; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.1); white-space: nowrap;">
                         {stt_label_vi}
                     </span>
                 </div>
+                {desc_html}
             </div>
             """,
             unsafe_allow_html=True,
@@ -294,24 +336,37 @@ def render_live_support_workspace(api: APIClient):
                         with st.chat_message("assistant", avatar="👨‍💼"):
                             st.markdown(f"**[Nhân viên CSKH]:** {txt}")
 
-        # 4. KHUNG SOẠN TIN NHẮN TRỰC TIẾP (CHỈ HIỂN THỊ KHI ĐANG HỖ TRỢ IN_PROGRESS)
+        # 4. KHUNG SOẠN TIN NHẮN TRỰC TIẾP & MẪU PHẢN HỒI NHANH 1 CHẠM (CHỈ HIỂN THỊ KHI IN_PROGRESS)
         if curr_stt == "IN_PROGRESS":
             st.markdown(
                 """
-                <div style="margin-top: 12px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 700; font-size: 13.5px; color: #047857;">💬 Soạn phản hồi trực tiếp tới Khách hàng:</span>
-                    <span style="font-size: 12px; color: #64748b;">(Nhấn <b>Enter</b> hoặc biểu tượng 🚀 để gửi tức thì)</span>
+                <div style="margin-top: 12px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
+                    <span style="font-weight: 700; font-size: 13.5px; color: #047857;">💬 Phản hồi nhanh 1 chạm hoặc nhập trực tiếp:</span>
+                    <span style="font-size: 12px; color: #64748b;">(Nhấn <b>Enter</b> để gửi tức thì)</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+            qr_c1, qr_c2, qr_c3 = st.columns(3)
+            quick_reply_text = None
+            with qr_c1:
+                if st.button("👋 Chào & kiểm tra ngay", key=f"qr1_{curr_ticket['id']}", use_container_width=True):
+                    quick_reply_text = "Dạ em chào Anh/Chị! Em đã xem yêu cầu của mình và đang kiểm tra chi tiết, Anh/Chị đợi em trong giây lát nhé ạ!"
+            with qr_c2:
+                if st.button("📦 Xin mã đơn / SĐT", key=f"qr2_{curr_ticket['id']}", use_container_width=True):
+                    quick_reply_text = "Dạ để em tra cứu chính xác trên hệ thống, Anh/Chị vui lòng cho em xin Mã đơn hàng hoặc Số điện thoại đặt hàng nhé ạ!"
+            with qr_c3:
+                if st.button("🙏 Tư vấn ngoài danh mục", key=f"qr3_{curr_ticket['id']}", use_container_width=True):
+                    quick_reply_text = "Dạ hiện tại sản phẩm/dịch vụ này chưa nằm trong danh mục kinh doanh của TechMart ạ. Anh/Chị có cần em tư vấn thêm sản phẩm công nghệ nào khác không ạ?"
+
             staff_msg = st.chat_input(
                 "Nhập nội dung tin nhắn tư vấn và hỗ trợ khách hàng tại đây (nhấn Enter để gửi)...",
                 key=f"staff_chat_input_{curr_ticket['id']}",
             )
-            if staff_msg and staff_msg.strip():
+            final_reply = quick_reply_text or (staff_msg.strip() if staff_msg and staff_msg.strip() else None)
+            if final_reply:
                 try:
-                    api.reply_ticket(curr_ticket["id"], staff_msg.strip())
+                    api.reply_ticket(curr_ticket["id"], final_reply)
                     st.rerun()
                 except Exception as exc:
                     st.error(f"❌ Không thể gửi phản hồi: {exc}")

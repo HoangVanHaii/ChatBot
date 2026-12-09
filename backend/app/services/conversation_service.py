@@ -153,6 +153,11 @@ class ConversationService:
                 conv = await self.get_conversation(conversation_id, current_user)
             else:
                 conv = await self.conv_repo.get_by_id(conversation_id)
+            if conv and (conv.title or "").strip() in ("Cuộc trò chuyện mới", "Cuộc hội thoại mới", ""):
+                clean_title = user_message.strip()
+                if clean_title:
+                    conv.title = clean_title[:42] + ("..." if len(clean_title) > 42 else "")
+                    await self.session.flush()
 
         # 2. NẾU ĐANG CÓ NHÂN VIÊN CSKH HỖ TRỢ TRỰC TIẾP HOẶC ĐANG CHỜ TIẾP NHẬN -> TẠM DỪNG AI BOT
         if conv and conv.status in [ConversationStatus.IN_PROGRESS, ConversationStatus.WAITING]:
@@ -421,6 +426,11 @@ class ConversationService:
                 conv = await self.get_conversation(conversation_id, current_user)
             else:
                 conv = await self.conv_repo.get_by_id(conversation_id)
+            if conv and (conv.title or "").strip() in ("Cuộc trò chuyện mới", "Cuộc hội thoại mới", ""):
+                clean_title = user_message.strip()
+                if clean_title:
+                    conv.title = clean_title[:42] + ("..." if len(clean_title) > 42 else "")
+                    await self.session.flush()
 
         yield _sse({"event": "meta", "conversation_id": str(conversation_id)})
 

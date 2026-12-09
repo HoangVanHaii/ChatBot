@@ -30,6 +30,7 @@ class TicketResponse(BaseModel):
     id: uuid.UUID
     conversation_id: uuid.UUID
     customer_id: uuid.UUID
+    customer_name: Optional[str] = None
     assigned_staff_id: Optional[uuid.UUID] = None
     subject: str
     description: str

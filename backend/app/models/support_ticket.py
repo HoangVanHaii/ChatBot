@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
-from sqlalchemy import String, Text, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import String, Text, DateTime, ForeignKey, Enum as SQLEnum, inspect as sa_inspect
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -56,6 +56,14 @@ class SupportTicket(Base, TimestampMixin):
     conversation = relationship("Conversation", back_populates="tickets")
     customer = relationship("User", foreign_keys=[customer_id], back_populates="customer_tickets")
     assigned_staff = relationship("User", foreign_keys=[assigned_staff_id], back_populates="assigned_tickets")
+
+    @property
+    def customer_name(self) -> Optional[str]:
+        """Trả về họ tên khách hàng an toàn nếu quan hệ customer đã được nạp."""
+        state = sa_inspect(self)
+        if "customer" not in state.unloaded and self.customer is not None:
+            return self.customer.full_name
+        return None
 
     def __repr__(self) -> str:
         return f"<SupportTicket(id={self.id}, status='{self.status}', customer_id={self.customer_id})>"

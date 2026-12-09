@@ -172,7 +172,7 @@ class SupportService:
         ticket.status = TicketStatus.IN_PROGRESS
         await self.conv_repo.update_status(ticket.conversation_id, ConversationStatus.IN_PROGRESS)
         await self.session.flush()
-        await self.session.refresh(ticket)
+        ticket = await self.ticket_repo.get_by_id(ticket.id) or ticket
 
         # 4. Phát tin nhắn qua WebSocket tới khách hàng theo thời gian thực
         try:
