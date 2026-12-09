@@ -26,7 +26,7 @@ services:
   # 2. MINIO OBJECT STORAGE
   # ============================================================================
   minio:
-    image: minio/minio:latest
+    image: elestio/minio:latest
     container_name: ai_support_minio
     restart: always
     command: server /data --console-address ":9001"

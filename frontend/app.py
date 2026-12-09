@@ -742,61 +742,37 @@ div[data-testid="stRadio"] > div[role="radiogroup"] {
 /* ==============================================================================
    KHUNG TIN NHẮN CHAT (KHÔNG REPLAY ANIMATION KHI RERUN)
    ============================================================================== */
-/* Chat Messages Bubble - Co giãn vừa vặn theo nội dung tin nhắn (Fit Content, không kéo dài hết hàng) */
+/* Chat Messages Bubble */
 [data-testid="stChatMessage"] {
-    display: flex !important;
-    align-items: flex-start !important;
-    width: fit-content !important;
-    min-width: 0 !important;
     max-width: 82% !important;
     background-color: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 16px !important;
     padding: 10px 16px !important;
     margin-bottom: 12px !important;
-    margin-right: auto !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
     overflow-wrap: break-word !important;
-    gap: 10px !important;
+    word-break: normal !important;
 }
 
-/* Avatar: Căn chỉnh ngay hàng trên cùng với dòng chữ đầu tiên */
+/* Avatar */
 [data-testid="stChatMessage"] [data-testid^="stChatMessageAvatar"],
 [data-testid="stChatMessage"] > div:first-child {
-    flex-shrink: 0 !important;
-    margin: 0 !important;
     margin-top: 2px !important;
-    align-self: flex-start !important;
 }
 
-/* Tin nhắn của Khách hàng (User): Căn lề phải, nền xanh ngọc pastel dịu mắt */
+/* Tin nhắn của Khách hàng (User): Căn lề phải, nền xanh pastel */
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]),
 [data-testid="stChatMessage"]:has([data-testid*="AvatarUser"]),
 [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
     margin-left: auto !important;
     margin-right: 0 !important;
-    flex-direction: row-reverse !important;
     background-color: #f0fdf4 !important;
     border: 1px solid #bbf7d0 !important;
 }
 
-/* Triệt tiêu hoàn toàn margin-top thừa của stChatMessageContent và p làm chữ bị tụt xuống dưới */
+/* Nội dung tin nhắn */
 [data-testid="stChatMessageContent"] {
-    flex: 1 1 auto !important;
-    width: max-content !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    align-self: flex-start !important;
-}
-
-[data-testid="stChatMessageContent"] [data-testid="stElementContainer"],
-[data-testid="stChatMessageContent"] .stMarkdown,
-[data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"] {
     margin: 0 !important;
     padding: 0 !important;
 }
