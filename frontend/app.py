@@ -740,6 +740,30 @@ div[data-testid="stRadio"] > div[role="radiogroup"] {
 }
 
 /* ==============================================================================
+   FIXED HEADER CHAT — Giữ header cố định trên cùng khu vực chat
+   ============================================================================== */
+.chat-sticky-header {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    padding: 14px 20px 10px 20px !important;
+    margin-bottom: 10px !important;
+    box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06) !important;
+    text-align: center !important;
+}
+.chat-sticky-header.is-fixed {
+    position: fixed !important;
+    z-index: 999 !important;
+    box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.12) !important;
+}
+.chat-sticky-header-spacer {
+    display: none;
+}
+.chat-sticky-header-spacer.is-active {
+    display: block;
+}
+
+/* ==============================================================================
    KHUNG TIN NHẮN CHAT (KHÔNG REPLAY ANIMATION KHI RERUN)
    ============================================================================== */
 /* Chat Messages Bubble */

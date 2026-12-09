@@ -363,24 +363,13 @@ def render_customer_chat(api: APIClient, current_user: dict):
         except Exception:
             messages = []
 
-    # 3. HEADER ĐIỀU KHIỂN & BANNER (CĂN GIỮA)
-    st.markdown(
-        """
-        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px 24px; margin-bottom: 14px; box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.04); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-            <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;">
-                <span>🤖</span> Trợ Lý AI Chăm Sóc Khách Hàng TechMart
-            </h2>
-            <p style="margin: 6px 0 0 0; font-size: 13.5px; color: #64748b; text-align: center;">Hỏi đáp tự động thông minh hoặc trò chuyện trực tiếp 1-1 với nhân viên CSKH khi cần.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    # 3. HEADER ĐIỀU KHIỂN & BANNER (CĂN GIỮA) — sticky
+    # Xác định nội dung banner dựa trên trạng thái ticket
+    _banner_html = ""
+    _btn_action = None  # "end_staff" | "cancel_wait" | "request_cskh"
 
-    # NẾU ĐANG CÓ NHÂN VIÊN TRỰC TIẾP TRONG CUỘC HỘI THOẠI (SHOPEE STYLE)
     if active_ticket and active_ticket.get("status") == "IN_PROGRESS":
         remaining_secs, countdown_str = calculate_inactivity_countdown(messages)
-
-        # Kiểm tra tự động đóng phiên sau 5 phút không tương tác
         if remaining_secs <= 0:
             try:
                 api.update_ticket_status(active_ticket["id"], "RESOLVED")
@@ -388,70 +377,62 @@ def render_customer_chat(api: APIClient, current_user: dict):
                 st.rerun()
             except Exception:
                 pass
-
-        banner_col, action_col = st.columns([3.2, 1.3])
-        with banner_col:
-            st.markdown(
-                f"""
-                <div style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1px solid #10b981; border-radius: 12px; padding: 12px 18px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.1);">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span class="pulse-circle"></span>
-                        <span style="font-weight: 700; color: #065f46; font-size: 14px;">Đang trò chuyện trực tiếp với Nhân viên CSKH</span>
-                    </div>
-                    <div style="font-size: 12px; color: #047857; margin-top: 4px;">
-                        ⏳ Tự động kết thúc nếu không có phản hồi sau: <b style="color: #b91c1c; font-size: 13px;">{countdown_str}</b>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with action_col:
-            if st.button("🛑 Kết thúc gặp nhân viên", type="secondary", use_container_width=True, help="Đóng hỗ trợ trực tiếp và trả về trò chuyện với Bot AI"):
-                try:
-                    api.update_ticket_status(active_ticket["id"], "RESOLVED")
-                    st.success("✅ Đã kết thúc phiên hỗ trợ. Trợ lý AI tiếp tục sẵn sàng phục vụ bạn!")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(f"❌ {exc}")
+        _banner_html = f'<div style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1px solid #10b981; border-radius: 10px; padding: 8px 14px; margin-top: 6px;"><div style="display: flex; align-items: center; gap: 6px;"><span class="pulse-circle"></span><span style="font-weight: 700; color: #065f46; font-size: 13px;">Đang trò chuyện trực tiếp với Nhân viên CSKH</span></div><div style="font-size: 11.5px; color: #047857; margin-top: 3px;">⏳ Tự động kết thúc sau: <b style="color: #b91c1c;">{countdown_str}</b></div></div>'
+        _btn_action = "end_staff"
 
     elif active_ticket and active_ticket.get("status") == "WAITING":
-        wait_col, cancel_col = st.columns([3.2, 1.3])
-        with wait_col:
-            st.markdown(
-                """
-                <div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 12px; padding: 12px 18px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1);">
-                    <div style="font-weight: 700; color: #92400e; font-size: 14px;">⏳ Đang chờ nhân viên CSKH tiếp nhận...</div>
-                    <div style="font-size: 12.5px; color: #b45309; margin-top: 3px;">Yêu cầu của bạn đã được chuyển đến hàng chờ ưu tiên. Nhân viên sẽ tham gia đoạn chat ngay bây giờ!</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with cancel_col:
-            if st.button("🤖 Quay lại Bot AI", type="secondary", use_container_width=True, help="Hủy chờ nhân viên và tiếp tục hỏi đáp với Trợ lý AI"):
+        _banner_html = '<div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 10px; padding: 8px 14px; margin-top: 6px;"><div style="font-weight: 700; color: #92400e; font-size: 13px;">⏳ Đang chờ nhân viên CSKH tiếp nhận...</div><div style="font-size: 11.5px; color: #b45309; margin-top: 2px;">Nhân viên sẽ tham gia đoạn chat ngay!</div></div>'
+        _btn_action = "cancel_wait"
+
+    else:
+        _banner_html = '<div style="display: flex; align-items: center; gap: 6px; margin-top: 6px;"><span class="pulse-circle"></span><span style="font-size: 12.5px; font-weight: 600; color: #334155;">🟢 Trợ lý AI đang sẵn sàng hỗ trợ bạn 24/7</span></div>'
+        _btn_action = "request_cskh"
+
+    st.markdown(
+        f'<div class="chat-sticky-header">'
+        f'<div style="display: flex; align-items: center; justify-content: center; gap: 8px;">'
+        f'<span style="font-size: 20px;">🤖</span>'
+        f'<span style="font-size: 17px; font-weight: 800; color: #0f172a;">Trợ Lý AI Chăm Sóc Khách Hàng TechMart</span>'
+        f'</div>'
+        f'<p style="margin: 3px 0 0 0; font-size: 12.5px; color: #64748b; text-align: center;">Hỏi đáp tự động thông minh hoặc trò chuyện trực tiếp 1-1 với nhân viên CSKH khi cần.</p>'
+        f'{_banner_html}'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    # Nút hành động (phải dùng st.button riêng vì HTML button không trigger Streamlit)
+    if _btn_action == "end_staff":
+        col_reload, col_action = st.columns([1, 1])
+        with col_reload:
+            st.button("🔄 Làm mới", use_container_width=True, help="Tải lại tin nhắn mới nhất")
+        with col_action:
+            if st.button("🛑 Kết thúc gặp nhân viên", type="secondary", use_container_width=True, help="Đóng hỗ trợ trực tiếp"):
                 try:
                     api.update_ticket_status(active_ticket["id"], "RESOLVED")
-                    st.success("✅ Đã chuyển cuộc trò chuyện quay lại cho Trợ lý AI!")
+                    st.success("✅ Đã kết thúc phiên hỗ trợ!")
                     st.rerun()
                 except Exception as exc:
                     st.error(f"❌ {exc}")
-    else:
-        # Chế độ bình thường (Chat với Bot AI)
-        col_info, col_btn_reload, col_btn_cskh = st.columns([3, 1, 1.4])
-        with col_info:
-            st.markdown(
-                """
-                <div style="display: flex; align-items: center; gap: 8px; padding-top: 6px;">
-                    <span class="pulse-circle"></span>
-                    <span style="font-size: 13px; font-weight: 600; color: #334155;">Trợ lý AI đang sẵn sàng hỗ trợ bạn 24/7</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.caption("🟢 Đang trò chuyện với Trợ lý AI")
-        with col_btn_reload:
+
+    elif _btn_action == "cancel_wait":
+        col_reload, col_action = st.columns([1, 1])
+        with col_reload:
             st.button("🔄 Làm mới", use_container_width=True, help="Tải lại tin nhắn mới nhất")
-        with col_btn_cskh:
-            if st.button("🆘 Gặp nhân viên CSKH", type="primary", use_container_width=True, help="Chuyển tiếp yêu cầu trực tiếp cho nhân viên hỗ trợ"):
+        with col_action:
+            if st.button("🤖 Quay lại Bot AI", type="secondary", use_container_width=True, help="Hủy chờ nhân viên"):
+                try:
+                    api.update_ticket_status(active_ticket["id"], "RESOLVED")
+                    st.success("✅ Đã chuyển lại cho Trợ lý AI!")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"❌ {exc}")
+
+    else:
+        col_reload, col_cskh = st.columns([1, 1])
+        with col_reload:
+            st.button("🔄 Làm mới", use_container_width=True, help="Tải lại tin nhắn mới nhất")
+        with col_cskh:
+            if st.button("🆘 Gặp nhân viên CSKH", type="primary", use_container_width=True, help="Chuyển tiếp yêu cầu trực tiếp"):
                 try:
                     target_conv_id = active_conv_id
                     if not target_conv_id:
@@ -464,10 +445,76 @@ def render_customer_chat(api: APIClient, current_user: dict):
                         subject="Khách hàng yêu cầu hỗ trợ trực tiếp",
                         description="Khách hàng bấm nút yêu cầu nhân viên CSKH từ giao diện chat.",
                     )
-                    st.success("✅ Đã gửi yêu cầu tới Nhân viên CSKH. Nhân viên sẽ tham gia đoạn chat của bạn!")
+                    st.success("✅ Đã gửi yêu cầu tới Nhân viên CSKH!")
                     st.rerun()
                 except Exception as exc:
                     st.warning(f"⚠️ {exc}")
+
+    # JavaScript: giữ header + nút CSKH cố định khi scroll
+    st.components.v1.html("""
+<script>
+(function(){
+    var doc = window.parent.document;
+    function initFixedHeader(){
+        var hdr = doc.querySelector('.chat-sticky-header');
+        if(!hdr || hdr.dataset.fixedInit) return;
+        hdr.dataset.fixedInit = '1';
+        var scrollBox = hdr.closest('.stMainBlockContainer');
+        if(!scrollBox) return;
+        var hdrWrap = hdr.closest('.stElementContainer');
+        var btnWrap = hdrWrap ? hdrWrap.nextElementSibling : null;
+        var totalH = 0;
+        function onScroll(){
+            var boxRect = scrollBox.getBoundingClientRect();
+            var anchor = hdrWrap || hdr;
+            var anchorNatural = anchor.offsetTop;
+            var p = anchor.offsetParent;
+            while(p && p !== scrollBox){ anchorNatural += p.offsetTop; p = p.offsetParent; }
+            if(scrollBox.scrollTop > anchorNatural - 2){
+                if(!hdr.classList.contains('is-fixed')){
+                    hdr.classList.add('is-fixed');
+                    hdr.style.top = boxRect.top + 'px';
+                    hdr.style.left = (boxRect.left + 8) + 'px';
+                    hdr.style.width = (boxRect.width - 20) + 'px';
+                    totalH = hdr.offsetHeight;
+                    if(btnWrap){
+                        btnWrap.style.position = 'fixed';
+                        btnWrap.style.top = (boxRect.top + totalH + 4) + 'px';
+                        btnWrap.style.left = (boxRect.left + 8) + 'px';
+                        btnWrap.style.width = (boxRect.width - 20) + 'px';
+                        btnWrap.style.zIndex = '998';
+                        btnWrap.style.background = '#ffffff';
+                        btnWrap.style.borderRadius = '0 0 10px 10px';
+                        btnWrap.style.padding = '4px 8px 8px 8px';
+                        btnWrap.style.boxShadow = '0 4px 12px rgba(0,0,0,0.06)';
+                        totalH += btnWrap.offsetHeight + 4;
+                    }
+                    if(hdrWrap) hdrWrap.style.minHeight = totalH + 'px';
+                }
+            } else {
+                if(hdr.classList.contains('is-fixed')){
+                    hdr.classList.remove('is-fixed');
+                    hdr.style.top=''; hdr.style.left=''; hdr.style.width='';
+                    if(btnWrap){
+                        btnWrap.style.position=''; btnWrap.style.top='';
+                        btnWrap.style.left=''; btnWrap.style.width='';
+                        btnWrap.style.zIndex=''; btnWrap.style.background='';
+                        btnWrap.style.borderRadius=''; btnWrap.style.padding='';
+                        btnWrap.style.boxShadow='';
+                    }
+                    if(hdrWrap) hdrWrap.style.minHeight = '';
+                }
+            }
+        }
+        scrollBox.addEventListener('scroll', onScroll, {passive:true});
+        onScroll();
+    }
+    setTimeout(initFixedHeader, 800);
+    var mo = new MutationObserver(function(){ setTimeout(initFixedHeader, 500); });
+    mo.observe(doc.body, {childList:true, subtree:true});
+})();
+</script>
+""", height=0)
 
     # WebSocket Realtime Component ngầm (chỉ phát chuông âm thanh)
     if active_conv_id:
